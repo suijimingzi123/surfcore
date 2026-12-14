@@ -198,6 +198,7 @@ function Clamp-Window {
 $script:dragging = $false
 $script:moved = $false
 $script:lastPoint = $null
+$script:userClosed = $false   # 用户点过 ×（主动关闭）→ 看门狗不再自动弹出
 $head.Add_LostMouseCapture({ $script:dragging = $false })
 
 $head.Add_MouseLeftButtonDown({
@@ -563,6 +564,7 @@ $closeBtn.Add_Click({
     [Win32Show]::ShowWindow($script:hwnd, 0) | Out-Null
   } catch { try { $win.Hide() } catch {} }
   $script:shown = $false
+  $script:userClosed = $true
 })
 
 $detailBtn.Add_Click({
@@ -624,7 +626,7 @@ function Watch-Dsh {
     $vis = DshVisible
     if ($script:lastVis -ne $vis) { $script:lastVis = $vis; Log ('DSH 可见=' + $vis) }
     if ($vis) {
-      try { $script:detailGuardUntil = $null } catch {}
+      try { $script:detailGuardUntil = $null; $script:userClosed = $false } catch {}
       if ($script:shown) {
         Api 'wantClose' | Out-Null
         [Win32Show]::ShowWindow($script:hwnd, 0) | Out-Null   # SW_HIDE
@@ -632,6 +634,7 @@ function Watch-Dsh {
         Log 'DSH 在屏幕上 -> 桌面窗隐藏'
       }
     } else {
+      if ($script:userClosed) { return }
       $guard = $null
       try { $guard = $script:detailGuardUntil } catch {}
       if ($guard -and (Get-Date) -lt $guard) { return }

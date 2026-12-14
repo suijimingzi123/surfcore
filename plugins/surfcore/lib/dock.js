@@ -300,6 +300,21 @@ function beginDrag(e) {
   e.preventDefault();
 }
 
+// 2026-12-14 主人要求：浮窗「大部分区域都能拖」，只有按钮/档位/详情/输入这类不拖。
+// 原来只有标题栏能拖，拖到内容区就以为卡住了。
+panel.addEventListener('pointerdown', function (e) {
+  var t = e.target;
+  while (t && t !== panel) {
+    var cls = t.classList;
+    if (cls && (cls.contains('btn') || cls.contains('more') || cls.contains('tier'))) return;
+    if (t.tagName === 'BUTTON' || t.tagName === 'A' || t.tagName === 'IFRAME' || t.tagName === 'INPUT' || t.tagName === 'TEXTAREA') return;
+    if (typeof tierSwitch !== 'undefined' && tierSwitch && tierSwitch.contains(t)) return;
+    if (typeof detailWrap !== 'undefined' && detailWrap && detailWrap.contains(t)) return;
+    t = t.parentNode;
+  }
+  beginDrag(e);
+});
+
 function moveDrag(e) {
   if (!dragging) return;
   // 松开但没收到 up（焦点丢失/iframe 吃掉）→ 强制结束，防粘手
