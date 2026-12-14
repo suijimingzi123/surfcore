@@ -1,0 +1,31 @@
+{
+ "note": "章节/关卡选择页：TR-0/TR-1/0-1/0-2 这些操作名 + 底部「当前进度」「EPISODE」",
+ "buttons": {},
+ "ref": [
+  1280,
+  720
+ ],
+ "screen": {
+  "name": "作战列表",
+  "size": [
+   1280,
+   720
+  ],
+  "texts": [
+   "OPERATION",
+   "TR-",
+   "TUTORI",
+   "0-1",
+   "OPERATION",
+   "TUTORIAL",
+   "0-2",
+   "TR-1",
+   "当前进度",
+   "EPISODE",
+   "EPISODE",
+   "00",
+   "01"
+  ],
+  "at": "2026-11-19T08:16:24.440Z"
+ }
+}

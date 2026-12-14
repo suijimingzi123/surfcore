@@ -1,0 +1,30 @@
+surfcore
+Copyright (c) 2026 suijimingzi123 and qq-bridge / QSH contributors
+
+This product includes software developed as part of the surfcore project
+(https://github.com/suijimingzi123/surfcore).
+
+NOTICE — Attribution requirements
+=================================
+
+1. If you redistribute this software, in whole or in part, you MUST keep:
+   - the LICENSE file,
+   - this NOTICE file,
+   - the copyright notice in each source file (SPDX line).
+
+2. If you publish a modified version, you MUST clearly state that it is
+   modified and MUST NOT present it as the original surfcore project.
+
+3. The names "surfcore", "肥鱼", "DeepSeek Harness" and the project's
+   documentation may not be used to endorse derived products without
+   written permission.
+
+4. Educational / personal use is welcome. Commercial redistribution
+   requires keeping attribution visible in the product's UI or docs.
+
+First public release: 2026 (see git history for exact date and commits).
+Design documents and timestamps are archived by the author as prior-art
+evidence; uncredited copying can be reported to the hosting platform with
+that evidence.
+
+Contact: open an issue on the repository above.

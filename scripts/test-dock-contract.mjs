@@ -1,0 +1,18 @@
+const REPO_ROOT = path.resolve(path.dirname(new URL(import.meta.url).pathname.replace(/^\/([A-Za-z]:)/, '$1')), '..');
+﻿import assert from 'node:assert/strict';
+import path from 'node:path';
+const REPO = REPO_ROOT;
+const c = await import('file:///' + REPO + '/memory-core/dock-contract.js');
+let n = 0;
+const ok = (x, m) => { assert.ok(x, m); n += 1; };
+const p = c.normalizeDockPayload({ title: '测试', rows: [{ label: 'A', value: '1' }], links: [{ name: 'L', ok: true }] });
+ok(p.title === '测试', '标题');
+ok(p.rows.length === 1 && p.rows[0].value === '1', '行');
+ok(p.links[0].detail === '正常', '连接默认文案');
+ok(c.normalizeDockPayload({ rows: [], links: [] }).title === '状态', '默认标题');
+ok(c.normalizeDockPayload({ rows: Array.from({length: 20}, () => ({label:'x',value:'y'})) }).rows.length === 12, '行数上限');
+ok(c.normalizeDockPayload({ links: Array.from({length: 30}, () => ({name:'x',ok:false})) }).links.length === 16, '连接上限');
+ok(c.normalizeDockPayload({ rows: [{ label: 'x'.repeat(80), value: 'y'.repeat(80) }] }).rows[0].label.length <= 24, '标签截断');
+let threw = false; try { c.normalizeDockPayload({ rows: [{}] }); } catch { threw = true; } ok(threw, '缺 label 要抛错');
+threw = false; try { c.normalizeDockPayload({ links: [{}] }); } catch { threw = true; } ok(threw, '缺 name 要抛错');
+console.log('✅ 浮窗契约测试通过（' + n + ' 项断言）');

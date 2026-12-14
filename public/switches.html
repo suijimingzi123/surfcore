@@ -1,0 +1,131 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>开关面板</title>
+<style>
+  :root { --bg:#1b1f26; --panel:#232935; --line:#2f3745; --text:#e8edf5; --sub:#93a0b4; --on:#3fbf7f; --off:#4a5262; --accent:#3d8bfd; }
+  * { box-sizing:border-box; }
+  body { margin:0; padding:28px; background:var(--bg); color:var(--text); font:15px/1.6 "Microsoft YaHei",system-ui,sans-serif; }
+  .card { max-width:620px; margin:0 auto; background:var(--panel); border:1px solid var(--line); border-radius:10px; overflow:hidden; }
+  .hd { padding:14px 20px; border-bottom:1px solid var(--line); font-size:17px; font-weight:600; letter-spacing:.5px; }
+  .row { display:flex; align-items:center; justify-content:space-between; padding:14px 20px; border-bottom:1px solid var(--line); }
+  .row:last-of-type { border-bottom:none; }
+  .lbl { display:flex; flex-direction:column; gap:2px; }
+  .lbl small { color:var(--sub); font-size:12px; }
+  .sw { width:58px; height:30px; border-radius:15px; background:var(--off); position:relative; cursor:pointer; transition:.18s; flex:none; }
+  .sw::after { content:""; position:absolute; top:3px; left:3px; width:24px; height:24px; border-radius:50%; background:#fff; transition:.18s; }
+  .sw.on { background:var(--on); }
+  .sw.on::after { left:31px; }
+  .sw.busy { opacity:.55; pointer-events:none; }
+  .row.muted .lbl small { color:#b08a4a; }
+  .row.muted .sw { opacity:.45; pointer-events:none; }
+  .btns { display:flex; gap:10px; padding:16px 20px; border-top:1px solid var(--line); }
+  button { flex:1; padding:10px 14px; border-radius:8px; border:1px solid var(--line); background:#2b3342; color:var(--text); font-size:14px; cursor:pointer; }
+  button:hover { border-color:var(--accent); }
+  button.primary { background:#245c3c; border-color:#2f7a4e; }
+  button.stop { background:#5a2a2a; border-color:#7a3838; }
+  .foot { padding:12px 20px; color:var(--sub); font-size:12.5px; border-top:1px solid var(--line); }
+  .dot { display:inline-block; width:8px; height:8px; border-radius:50%; background:var(--on); margin-right:6px; }
+  .dot.off { background:#8a4a4a; }
+</style>
+</head>
+<body>
+<div class="card">
+  <div class="hd">开关（全部手动，没有自动逻辑）</div>
+
+  <div class="row">
+    <div class="lbl">视觉（整套，一键开关）<small>开＝线上优先、没配线上就走本地；关＝整套关闭，screen_look 报“视觉已关”，不会偷偷回落本地</small></div>
+    <div class="sw" id="sw-vision" data-k="vision"></div>
+  </div>
+
+  <div class="row">
+    <div class="lbl">记忆日记（每天 00:50 总结）<small>关掉后不再生成「<记忆目录>\日记」；不影响看屏幕</small></div>
+    <div class="sw" id="sw-diary" data-k="diary"></div>
+  </div>
+
+  <div class="row">
+    <div class="lbl">游戏卡（每天 04:05 整理）<small>关掉后不再更新游戏记忆卡；不影响日记</small></div>
+    <div class="sw" id="sw-gamecard" data-k="gameCard"></div>
+  </div>
+
+  <div class="row">
+    <div class="lbl">看视频（抽帧 + 视觉）<small>关掉后 video_watch 直接拒绝；和上面「视觉」互不影响（2026-12-05 主人要求拆开）</small></div>
+    <div class="sw" id="sw-video" data-k="video"></div>
+  </div>
+
+  <div class="row">
+    <div class="lbl">鼠标总闸（她能动鼠标）<small>关掉后所有点击路径都会被拦住</small></div>
+    <div class="sw" id="sw-mouse" data-k="mouse"></div>
+  </div>
+
+  <div class="row">
+    <div class="lbl">游戏自动化（她能玩方舟）<small>关掉后 game_deploy / game_pause / game_cards 会被直接拒绝（2026-11-24 起真的接线了）</small></div>
+    <div class="sw" id="sw-game" data-k="game"></div>
+  </div>
+
+  <div class="btns">
+    <button class="primary" onclick="setSw('teach=1')">开始教</button>
+    <button class="stop" onclick="setSw('teach=0')">停止教</button>
+  </div>
+
+  <div class="foot" id="foot">读取中…</div>
+  <div class="foot" style="border-top:none;padding-top:0">「教学模式」现在仍是标志位（改了只是记录，还没接到录制逻辑）。其余开关都已接线生效。</div>
+</div>
+
+<script>
+const TOKEN = "__CONSOLE_TOKEN__";
+const qs = new URLSearchParams(location.search);
+const token = qs.get('token') || TOKEN;
+const api = (q) => `/api/switches?token=${encodeURIComponent(token)}${q ? '&' + q : ''}`;
+
+function paint(s) {
+  for (const [k, id] of [['vision','sw-vision'],['video','sw-video'],['mouse','sw-mouse'],['gameAuto','sw-game'],['memoryDiary','sw-diary'],['gameCard','sw-gamecard']]) {
+    const el = document.getElementById(id);
+    if (el) el.classList.toggle('on', !!s[k]);
+  }
+  const t = s.today || {};
+  const money = (v) => (v == null ? '—' : '¥' + Number(v).toFixed(2));
+  document.getElementById('foot').innerHTML =
+    `<span class="dot ${s.mouse ? '' : 'off'}"></span>鼠标${s.mouse ? '开' : '关'}` +
+    `　·　<span class="dot ${s.memoryDiary ? '' : 'off'}"></span>日记${s.memoryDiary ? '开' : '关'}` +
+    `　·　<span class="dot ${s.gameCard ? '' : 'off'}"></span>游戏卡${s.gameCard ? '开' : '关'}` +
+    `　·　<span class="dot ${s.video ? '' : 'off'}"></span>视频${s.video ? '开' : '关'}` +
+    `　·　<span class="dot ${s.teach ? '' : 'off'}"></span>教学模式${s.teach ? '开（正在录）' : '关'}` +
+    `　·　今日 QQ ${money(t.qq)} / ${t.steps ?? '—'} 步` +
+    (t.total != null ? `　·　合计 ${money(t.total)}` : '') +
+    `　·　${new Date().toLocaleTimeString()}`;
+}
+
+async function load() {
+  try {
+    const r = await fetch(api(), { headers: { 'x-console-token': token } });
+    paint(await r.json());
+  } catch (e) {
+    document.getElementById('foot').textContent = '连不上桥接（3100）？' + e.message;
+  }
+}
+
+async function setSw(q) {
+  document.querySelectorAll('.sw').forEach((e) => e.classList.add('busy'));
+  try {
+    const r = await fetch(api(q), { method: 'POST', headers: { 'x-console-token': token } });
+    paint(await r.json());
+  } finally {
+    document.querySelectorAll('.sw').forEach((e) => e.classList.remove('busy'));
+  }
+}
+
+document.querySelectorAll('.sw').forEach((el) => {
+  el.addEventListener('click', () => {
+    const k = el.dataset.k;
+    setSw(`${k}=${el.classList.contains('on') ? 0 : 1}`);
+  });
+});
+
+load();
+setInterval(load, 5000);
+</script>
+</body>
+</html>

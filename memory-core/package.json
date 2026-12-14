@@ -1,0 +1,37 @@
+{
+  "name": "surfcore-memory",
+  "version": "1.0.0",
+  "private": true,
+  "description": "SurfCore 记忆系统核心：分层注入 / 强度模型 / 夜间刀 / 大库与连接 / 场景判定 / 开关注册表。纯 JS，零模型依赖。",
+  "type": "module",
+  "main": "./index.js",
+  "exports": {
+    ".": "./index.js",
+    "./memory-card": "./memory-card.js",
+    "./strength": "./strength.js",
+    "./knife": "./knife.js",
+    "./library": "./library.js",
+    "./layered": "./memory-prompt-layered.js",
+    "./provider": "./memory-provider.js",
+    "./scene": "./scene-detect.js",
+    "./settings": "./settings-schema.js"
+  },
+  "files": [
+    "index.js",
+    "memory-card.js",
+    "strength.js",
+    "knife.js",
+    "library.js",
+    "memory-prompt-layered.js",
+    "memory-provider.js",
+    "scene-detect.js",
+    "settings-schema.js",
+    "social-memory.js",
+    "memory-archive.js",
+    "README.md"
+  ],
+  "engines": {
+    "node": ">=20"
+  },
+  "license": "MIT"
+}

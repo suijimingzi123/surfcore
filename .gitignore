@@ -1,0 +1,55 @@
+# ── 运行时数据（会天天变，且体量大：state 94.8 MB）─────────────────
+state/
+logs/
+*.log
+*.jsonl
+!package-lock.json
+
+# ── 依赖 ───────────────────────────────────────────────────────────
+node_modules/
+.pnpm-store/
+
+# ── 备份 / 隔离区（重构时人工快照，不进版本库）────────────────────
+_quarantine/
+_backups/
+*.bak
+*.bak-*
+*.bak.*
+*.zip
+*.7z
+
+# ── 密钥（红线：config.json 里有 API key / 控制台令牌）────────────
+config.json
+config.json.*
+.env
+.env.*
+*.pem
+*.key
+
+# ── 构建产物 ───────────────────────────────────────────────────────
+dist/
+release/*.zip
+.tmp/
+temp/
+
+# ── 编辑器 / 系统 ──────────────────────────────────────────────────
+.vscode/
+.idea/
+Thumbs.db
+desktop.ini
+.DS_Store
+
+# 本地存证包（不上传）
+_evidence/
+
+# 视频生成物（脚本进仓库，产物不进）
+docs/_video_frames/
+docs/*.mp4
+
+# Python 缓存（不该进仓库）
+__pycache__/
+*.pyc
+
+# 真实角色卡不进仓库（只发 README 模板）
+roles/*.md
+!roles/README.md

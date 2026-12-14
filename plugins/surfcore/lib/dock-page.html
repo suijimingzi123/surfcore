@@ -1,0 +1,257 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<title>记忆系统 · 详情</title>
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<style>
+  :root { --bg:#0f172a; --card:#1e293b; --line:#334155; --fg:#e2e8f0; --muted:#94a3b8; --ok:#34d399; --bad:#f87171; --blue:#1f5fd0; }
+  * { box-sizing: border-box; }
+  body { margin:0; padding:22px; background:var(--bg); color:var(--fg); font:14px/1.6 system-ui,-apple-system,"Microsoft YaHei",sans-serif; }
+  h1 { font-size:18px; margin:0 0 4px; }
+  .sub { color:var(--muted); font-size:12px; margin-bottom:18px; }
+  .grid { display:grid; grid-template-columns:repeat(auto-fit,minmax(250px,1fr)); gap:12px; margin-bottom:18px; }
+  .card { background:var(--card); border:1px solid var(--line); border-radius:10px; padding:12px 14px; }
+  .card h2 { font-size:13px; margin:0 0 8px; color:var(--muted); font-weight:600; }
+  .big { font-size:22px; font-weight:700; }
+  .kv { display:flex; justify-content:space-between; align-items:center; gap:10px; padding:2px 0; font-size:13px; }
+  .kv span:first-child { color:var(--muted); flex:0 0 auto; }
+  .val { display:inline-flex; align-items:center; gap:6px; }
+  .secret { font-variant-numeric:tabular-nums; letter-spacing:1px; }
+  .eye { cursor:pointer; opacity:.6; font-size:13px; user-select:none; }
+  .eye:hover { opacity:1; }
+  .dot { display:inline-block; width:9px; height:9px; border-radius:50%; margin-right:7px; vertical-align:middle; }
+  .dot.ok { background:var(--ok); } .dot.bad { background:var(--bad); }
+  table { width:100%; border-collapse:collapse; font-size:13px; }
+  th, td { text-align:left; padding:7px 8px; border-bottom:1px solid var(--line); }
+  th { color:var(--muted); font-weight:600; }
+  .err { color:var(--bad); }
+  .foot { color:var(--muted); font-size:12px; margin-top:16px; }
+  .btn { display:inline-block; background:var(--blue); color:#fff; text-decoration:none; padding:7px 14px; border-radius:8px; font-size:13px; }
+</style>
+</head>
+<body>
+  <h1>记忆系统 · 详情</h1>
+  <div class="sub">每 5 秒自动刷新 · <span id="at">—</span></div>
+
+  <div class="grid">
+    <div class="card">
+      <h2>桥接</h2>
+      <div class="big" id="bridge-big">—</div>
+      <div class="kv"><span>连接状态</span><b id="bridge-dsh">—</b></div>
+      <div class="kv"><span>控制台端口</span><span class="val"><b class="secret" id="bridge-port" data-real="">••••••</b><span class="eye" id="eye-port" title="显示/隐藏">👁</span></span></div>
+      <div class="kv"><span>DSH 地址</span><span class="val"><b class="secret" id="bridge-url" data-real="">••••••••••••</b><span class="eye" id="eye-url" title="显示/隐藏">👁</span></span></div>
+    </div>
+    <div class="card"><h2>记忆</h2><div class="big" id="mem-records">—</div><div class="kv"><span>卡文件</span><b id="mem-bytes">—</b></div><div class="kv"><span>注入字数</span><b id="mem-prompt">—</b></div></div>
+    <div class="card"><h2>夜间刀</h2><div class="big" id="knife-when">—</div><div class="kv"><span>上次整理</span><b id="knife-flow">—</b></div><div class="kv"><span>休眠标记</span><b id="knife-dormant">—</b></div></div>
+    <div class="card"><h2>大库连接</h2><div class="big" id="lib-edges">—</div><div class="kv"><span>话题表</span><b>state/library-topics.md</b></div></div>
+  </div>
+
+  <div class="card" style="margin-bottom:18px">
+    <h2>数据源给的摘要</h2>
+    <table><tbody id="rows"></tbody></table>
+  </div>
+
+  <div class="card" style="margin-bottom:18px">
+    <h2>连到了什么（断没断一眼看）</h2>
+    <table><thead><tr><th style="width:34px"></th><th>连接</th><th>状态</th></tr></thead><tbody id="links"></tbody></table>
+    <div class="err" id="links-err"></div>
+  </div>
+
+  <a class="btn" id="raw-json" href="/dsh-surfcore/api/dock-status" target="_blank">看原始 JSON</a>
+  <div id="status-box" style="margin-top:16px"></div>`n  <div id="tier-box" style="margin-top:16px"></div>
+  <div id="build-line" style="margin-top:6px;color:#6b7280;font-size:11px"></div>
+  <div class="foot">端口和地址默认打码，点 👁 才显示；关掉页面即恢复打码。浮窗上的「详情」就是打开这一页。</div>
+
+<script>
+(function () {
+  // 2026-12-13：这个页面有两种打开方式：
+  //   · DSH 内部（/dsh-surfcore/dock）→ 用会话 Cookie 调 /api/dock-status
+  //   · 独立窗口（/dsh-surfcore/widget?t=...）→ 外部浏览器没有会话，必须用令牌接口
+  // 原来写死调 /api，结果独立窗口里永远 'Unexpected end of JSON input'。
+  // 三种打开方式：
+  //   · DSH 内部（/dsh-surfcore/dock）→ 会话 Cookie
+  //   · 旧独立窗口（/dsh-surfcore/widget?t=）→ 令牌（DSH 0.3 起会被鉴权拦）
+  //   · 插件本地服务（/page?t= 或 /）→ 令牌，走本地接口
+  var IS_LOCAL = location.pathname === '/' || location.pathname === '/page';
+  var IS_WIDGET = location.pathname.indexOf('/dsh-surfcore/widget') === 0;
+  var TOKEN = new URLSearchParams(location.search).get('t') || '';
+  var TIER_API = IS_LOCAL
+    ? ('/tier?t=' + encodeURIComponent(TOKEN))
+    : (IS_WIDGET ? ('/dsh-surfcore/widget/tier?t=' + encodeURIComponent(TOKEN)) : '/dsh-surfcore/api/dock-tier');
+
+  var API = IS_LOCAL
+    ? ('/status?t=' + encodeURIComponent(TOKEN) + '&kind=desktop')
+    : (IS_WIDGET ? ('/dsh-surfcore/widget/status?t=' + encodeURIComponent(TOKEN)) : '/dsh-surfcore/api/dock-status');
+  try { document.getElementById('raw-json').href = API; } catch (e) {}
+  var MASK = '••••••';
+  function $(id) { return document.getElementById(id); }
+  function setText(id, v) { var n = $(id); if (n) n.textContent = v; }
+  function setSecret(id, real) {
+    var n = $(id);
+    if (!n) return;
+    n.dataset.real = real == null ? '' : String(real);
+    if (n.dataset.shown !== '1') n.textContent = MASK;
+  }
+  function bindEye(eyeId, targetId) {
+    var eye = $(eyeId);
+    var target = $(targetId);
+    if (!eye || !target) return;
+    eye.onclick = function () {
+      if (target.dataset.shown === '1') {
+        target.dataset.shown = '0';
+        target.textContent = MASK;
+        eye.textContent = '👁';
+      } else {
+        target.dataset.shown = '1';
+        target.textContent = target.dataset.real || '（无）';
+        eye.textContent = '🙈';
+      }
+    };
+  }
+  bindEye('eye-port', 'bridge-port');
+  bindEye('eye-url', 'bridge-url');
+
+  function fmtTime(iso) {
+    if (!iso) return '没跑过';
+    var t = Date.parse(iso);
+    if (!Number.isFinite(t)) return '?';
+    var min = Math.round((Date.now() - t) / 60000);
+    if (min < 1) return '刚刚';
+    if (min < 60) return min + ' 分钟前';
+    return Math.round(min / 60) + ' 小时前';
+  }
+  function renderTier(current, tiers) {
+    var box = document.getElementById('tier-box');
+    if (!box) return;
+    var names = { saver: '省', standard: '标准', rich: '高' };
+    var html = '<div style="color:#e5e7eb;font-size:13px;margin-bottom:6px">档位与费用（点一下切换）</div>';
+    html += '<div style="display:flex;gap:8px;margin-bottom:8px">';
+    for (var i = 0; i < tiers.length; i++) {
+      var t = tiers[i];
+      var on = t.id === current;
+      html += '<button data-tier="' + t.id + '" style="padding:6px 12px;border-radius:8px;border:1px solid ' + (on ? '#60a5fa' : '#374151') + ';background:' + (on ? '#1e3a8a' : '#111827') + ';color:#e5e7eb;cursor:pointer">' + t.label + '</button>';
+    }
+    html += '</div>';
+    for (var j = 0; j < tiers.length; j++) {
+      var x = tiers[j];
+      html += '<div style="font-size:11px;color:#9ca3af;margin:2px 0">' + x.label + '：总 ' + x.budgets.global + ' 字（区间 ' + x.ranges.global[0] + '~' + x.ranges.global[1] + '）≈ ' + x.estimate.tokens + ' tokens/次；工作记忆 ' + x.budgets.wm + ' / 语义 ' + x.budgets.sm + ' / 情景 ' + x.budgets.em + '</div>';
+    }
+    html += '<div style="font-size:11px;color:#6b7280;margin-top:4px">方程：tokens ≈ 字数 × 0.7（保守估计，中文）</div>';
+    box.innerHTML = html;
+    var btns = box.querySelectorAll('button[data-tier]');
+    for (var k = 0; k < btns.length; k++) {
+      btns[k].onclick = function () {
+        var id = this.getAttribute('data-tier');
+        (IS_WIDGET
+          ? fetch(TIER_API + '&set=' + encodeURIComponent(id), { credentials: 'same-origin' })
+          : fetch(TIER_API, { method: 'POST', credentials: 'same-origin', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ tier: id }) }))
+          .then(function (r) { return r.json(); })
+          .then(function () { loadTier(); })
+          .catch(function () {});
+      };
+    }
+  }
+
+  function loadTier() {
+    fetch(TIER_API, { credentials: 'same-origin' })
+      .then(function (r) { return r.json(); })
+      .then(function (x) { if (x && x.ok) renderTier(x.current, x.tiers); })
+      .catch(function () {});
+  }
+
+  function renderStatus(st) {
+    var box = document.getElementById('status-box');
+    if (!box || !st) return;
+    var regions = st.regions || {};
+    var names = { wm: '工作记忆', em: '情景', sm: '语义', pm: '程序性', so: '社交', none: '未分' };
+    var parts = [];
+    for (var k in regions) parts.push((names[k] || k) + ' ' + regions[k]);
+    box.innerHTML = '<div style="color:#e5e7eb;font-size:13px;margin-bottom:6px">肥鱼状态</div>'
+      + '<div style="font-size:12px;color:#9ca3af">记忆 ' + (st.records || 0) + ' 条 · 关系 ' + (st.relations || 0) + ' 人</div>'
+      + '<div style="font-size:12px;color:#9ca3af">分区：' + (parts.join(' / ') || '（暂无）') + '</div>'
+      + '<div style="font-size:11px;color:#6b7280;margin-top:4px">算法：记忆按 7 天近期 + 长期事实（手动/硬句式）；工作记忆硬上限 4 条（Cowan 2001）；分区不衰减的只有语义/程序性</div>';
+  }
+
+  function paint(d) {
+    try {
+      var b = d && d.extra && d.extra.build;
+      var bl = document.getElementById('build-line');
+      if (bl && b) bl.textContent = b.project + ' ' + b.version + ' · ' + b.buildId + ' · ' + (String(b.homepage).indexOf('://') > 0 ? b.homepage : 'https://' + b.homepage);
+    } catch (e) {}
+    setText('at', d && d.at ? new Date(d.at).toLocaleTimeString() : '—');
+    if (!d || d.ok !== true) {
+      setText('bridge-big', '读取失败');
+      setText('links-err', (d && d.error) || '接口无响应');
+      return;
+    }
+    // extra 可能不存在（老版本接口 / 契约裁剪）：从 rows 回退，页面也不至于一片 0。
+    var x = d.extra || (function () {
+      var m = { bridge: {}, memory: {}, knife: null, library: {} };
+      (d.rows || []).forEach(function (r) {
+        var v = String(r.value || '');
+        var num = Number(v.replace(/[^0-9.]/g, '')) || 0;
+        if (r.label === '桥接') m.bridge.running = v.indexOf('在线') === 0;
+        else if (r.label === '记忆条数') m.memory.records = num;
+        else if (r.label === '注入字数') m.memory.promptChars = num;
+        else if (r.label === '连接数') m.library.entries = num;
+        else if (r.label === '夜刀') m.knife = { at: r.value };
+      });
+      (d.links || []).forEach(function (l) { if (l.name === 'DSH 网页') m.bridge.dshReady = l.ok === true; });
+      return m;
+    })();
+    var br = x.bridge || {};
+    var mem = x.memory || {};
+    var kn = x.knife;
+    var lib = x.library || {};
+    setText('bridge-big', br.running ? '正常' : '故障');
+    setText('bridge-dsh', br.dshReady ? '正常' : '故障');
+    setSecret('bridge-port', br.port);
+    setSecret('bridge-url', br.dshBaseUrl);
+    setText('mem-records', Number(mem.records || 0).toLocaleString() + ' 条');
+    setText('mem-bytes', (Number(mem.bytes || 0) / 1024).toFixed(1) + ' KB');
+    setText('mem-prompt', Number(mem.promptChars || 0).toLocaleString() + ' 字');
+    setText('knife-when', kn ? fmtTime(kn.at) : '没跑过');
+    setText('knife-flow', kn ? ((kn.before ?? '?') + ' → ' + (kn.after ?? '?')) : '—');
+    setText('knife-dormant', kn ? String(kn.dormant ?? '—') : '—');
+    setText('lib-edges', Number(lib.entries || 0).toLocaleString() + ' 条');
+    // 通用 rows：任何数据源按契约给的行都显示
+    var rowsBody = $('rows');
+    rowsBody.innerHTML = '';
+    (d.rows || []).forEach(function (r) {
+      var tr = document.createElement('tr');
+      var td1 = document.createElement('td'); td1.textContent = r.label;
+      var td2 = document.createElement('td'); td2.style.textAlign = 'right'; td2.textContent = r.value;
+      tr.appendChild(td1); tr.appendChild(td2); rowsBody.appendChild(tr);
+    });
+    var tbody = $('links');
+    tbody.innerHTML = '';
+    (d.links || []).forEach(function (l) {
+      var tr = document.createElement('tr');
+      var td1 = document.createElement('td');
+      var dot = document.createElement('span');
+      dot.className = 'dot ' + (l.ok ? 'ok' : 'bad');
+      td1.appendChild(dot);
+      var td2 = document.createElement('td');
+      td2.textContent = l.name;
+      var td3 = document.createElement('td');
+      td3.textContent = l.detail || (l.ok ? '正常' : '故障');
+      tr.appendChild(td1); tr.appendChild(td2); tr.appendChild(td3);
+      tbody.appendChild(tr);
+    });
+    $('links-err').textContent = (d.extra && d.extra.bridge && d.extra.bridge.error) ? d.extra.bridge.error : '';
+  }
+  function load() {
+    fetch(API, { credentials: 'same-origin' })
+      .then(function (r) { return r.json(); })
+      .then(paint)
+      .catch(function (e) { paint({ ok: false, error: '读取失败：' + (e && e.message ? e.message : e) }); });
+  }
+  load();
+  setInterval(load, 5000);
+    loadTier();
+    setInterval(loadTier, 3000);
+})();
+</script>
+</body>
+</html>
