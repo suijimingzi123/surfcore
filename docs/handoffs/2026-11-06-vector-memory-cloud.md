@@ -4,7 +4,7 @@
 分支：`feat/vector-memory-cloud`
 基线：`dev ac41081`
 HEAD：以分支 tip 为准（功能提交 `458dec1`；之后只有 docs/manifest follow-up）
-工作树：`D:\deepseekwork\surfcore-vector-library`
+工作树：`<路径>`
 工作区：干净
 净 diff：以分支 tip 为准；功能提交 `458dec1` 时为 10 files changed，+482 / -69
 
@@ -116,7 +116,7 @@ test:audit：150/151
 ```
 
 - 这个测试测的是**语音云端包凭据安装**，不在本分支改动文件里；
-- 同一测试在 `D:\deepseekwork\surfcore`（dev）通过，在本功能 worktree 失败；
+- 同一测试在 `<路径>`（dev）通过，在本功能 worktree 失败；
 - 初判是 worktree/临时目录环境差异，不是本功能代码；
 - **合并前请协调在 dev 重跑一次**；如果 dev 也失败，再单独查语音 worktree 隔离，不要阻断云端配置验收。
 
@@ -191,7 +191,7 @@ test:audit：150/151
 分支：feat/vector-memory-cloud
 基线：dev ac41081
 HEAD：以分支 tip 为准（功能提交 458dec1）
-工作树：D:\deepseekwork\surfcore-vector-library
+工作树：<路径>
 工作区：干净
 净 diff：以分支 tip 为准（功能提交 458dec1 时为 10 files +482/-69）
 

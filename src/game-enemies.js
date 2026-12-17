@@ -25,7 +25,7 @@ const SCRIPT = path.join(REPO, 'scripts', 'detect-enemies.py');
 
 function run(bin, args, timeout = 30000) {
   return new Promise((resolve) => {
-    // PYTHONPATH 必须带 D:\llama\pycv —— cv2/numpy 装在那儿，不带就 ModuleNotFoundError: cv2
+    // PYTHONPATH 必须带 pycv —— cv2/numpy 装在那儿，不带就 ModuleNotFoundError: cv2
     const p = spawn(bin, args, {
       windowsHide: true,
       env: { ...process.env, PYTHONPATH: 'D:\\llama\\pycv', PYTHONIOENCODING: 'utf-8' },

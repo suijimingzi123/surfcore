@@ -136,6 +136,8 @@ export function renderLayeredPrompt(card, options = {}) {
   const candidates = records
     .filter((r) => {
       if (r.layer === 'skill') return false;
+      // 2026-12-16：休眠标记终于被读到——休眠的不进注入（原文仍在卡里，检索还能查）
+      if (r.dormant === true) return false;
       // 2026-12-14：语义/程序性区不进"最近"（事实走长期块，技能走索引）
       if (r.region === 'sm' || r.region === 'pm') return false;
       // 太短的是「没有啊」「好」这类复读，放进去只占预算没有信息量
@@ -178,6 +180,8 @@ export function renderLayeredPrompt(card, options = {}) {
     else picked.push(latest);
   }
   const recent = picked.map((r) => `- ${clip(r.text, 60)}`).filter(Boolean);
+  // 2026-12-16：复习变牢扩到普通记忆——进了注入的（近期/长期事实）也算"被用到"，记 hits
+  for (const r of picked) if (r?.id && !matchedIds.includes(String(r.id))) matchedIds.push(String(r.id));
   let recentBlock = recent.length ? `## 最近这些天\n${recent.join('\n')}` : '';
   // 注意：这里**不能**用 clip()——它会把换行压成空格，导致几条记录粘成一行。
   // 只按字数截断，保留换行结构。
@@ -193,11 +197,13 @@ export function renderLayeredPrompt(card, options = {}) {
     return Number.isFinite(t) ? t : 0;
   };
   const longFacts = records
-    .filter((r) => (r.region === 'sm' || r.manual === true) && r.layer !== 'skill' && r.region !== 'pm' && String(r.text ?? '').trim().length <= 48
+    .filter((r) => (r.region === 'sm' || r.manual === true) && r.dormant !== true && r.layer !== 'skill' && r.region !== 'pm' && String(r.text ?? '').trim().length <= 48
       && !/\[图片\]|\[表情\]|\[CQ:|^@/.test(String(r.text ?? '')))
     .slice()
     .sort((a, b) => (Number(b.importance) || 0) - (Number(a.importance) || 0) || seenAt(b) - seenAt(a))
     .slice(0, 3);
+  // 2026-12-16：长期事实进注入也算一次使用（同样记 hits）
+  for (const r of longFacts) if (r?.id && !matchedIds.includes(String(r.id))) matchedIds.push(String(r.id));
   const factBlock = longFacts.length
     ? '## 长期记住的事\n' + longFacts.map((r) => '- ' + clip(String(r.text ?? ''), 42)).join('\n')
     : '';

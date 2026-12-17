@@ -53,3 +53,4 @@ __pycache__/
 # 真实角色卡不进仓库（只发 README 模板）
 roles/*.md
 !roles/README.md
+local-paths.json

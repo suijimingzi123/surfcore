@@ -1,4 +1,7 @@
 #!/usr/bin/env python
+import os, sys
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+from _pathcfg import path_of, add_syspath
 # -*- coding: utf-8 -*-
 """
 asr-server.py —— 常驻的语音识别服务（模型只加载一次）。
@@ -53,7 +56,7 @@ def load_model():
     global MODEL, MODEL_ERR
     try:
         from funasr import AutoModel
-        local_model = r"D:\models\SenseVoiceSmall"
+        local_model = path_of('asr_model', 'SURFCORE_ASR_MODEL')
         model_arg = local_model if os.path.exists(os.path.join(local_model, "model.pt")) else "iic/SenseVoiceSmall"
         MODEL = AutoModel(
             model=model_arg,

@@ -145,3 +145,33 @@ export function scaleForTier(tier) {
   const t = TIERS[tier] || TIERS[DEFAULT_TIER];
   return { tier: t.id, label: t.label, budgets: { ...t.budgets }, ranges: { ...t.ranges } };
 }
+
+export function planSlim(card, { days = 30, minImportance = 20, now = Date.now() } = {}) {
+  // 精简计划（纯函数）：只选「可以安全从卡里移走」的记录；原文档案只增不删。
+  // 保护：pinned/anchor/manual/技能/情绪/失败/sm/pm/so，近 N 天的也不动。
+  const cutoff = now - Number(days) * 86_400_000;
+  const drop = [];
+  const keep = [];
+  for (const r of (Array.isArray(card?.records) ? card.records : [])) {
+    const t = Date.parse(String(r?.lastSeenAt ?? r?.createdAt ?? '')) || 0;
+    const protectedRec = r?.pinned || r?.anchor || r?.manual
+      || r?.layer === 'skill' || r?.region === 'sm' || r?.region === 'pm' || r?.region === 'so'
+      || /喜欢|想念|难过|委屈|哭|心疼|感动|害怕|孤单|抱歉|对不起|谢谢|永远|最爱/.test(String(r?.text ?? ''))
+      || /失败|没过|卡住|崩了|打不过|放弃/.test(String(r?.text ?? ''));
+    if (protectedRec) { keep.push(r); continue; }
+    if (t && t < cutoff && (Number(r?.importance) || 0) < Number(minImportance)) drop.push(r);
+    else keep.push(r);
+  }
+  return { drop, keep, days, minImportance, count: drop.length, remaining: keep.length };
+}
+
+/** 精简到 soft budget：先算，不写盘。返回建议移走的 id 列表。 */
+export function slimToBudget(card, { maxRecords = 1500, now = Date.now() } = {}) {
+  const records = Array.isArray(card?.records) ? card.records : [];
+  const excess = records.length - Number(maxRecords);
+  if (excess <= 0) return { drop: [], reason: 'within-limit', count: 0 };
+  const plan = planSlim(card, { days: 14, minImportance: 40, now });
+  const byAge = plan.drop.slice().sort((a, b) => (Date.parse(a.lastSeenAt || a.createdAt) || 0) - (Date.parse(b.lastSeenAt || b.createdAt) || 0));
+  const drop = byAge.slice(0, excess);
+  return { drop, reason: drop.length < excess ? 'protected-remain' : 'trimmed', count: drop.length };
+}

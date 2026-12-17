@@ -360,6 +360,7 @@ const TOOL_CONFIG_FLAGS = {
   qq_memory_append: 'memory',
   qq_memory_query: 'memory',
   qq_memory_search: 'memory',
+  qq_relationship: 'memory',
   // 肥鱼 ↔ 工作区通道：只用 memory 开关之外的两个独立开关，便于单独关闭。
   workspace_ask: 'workspaceAsk',
   workspace_inbox: 'workspaceInbox',
@@ -427,6 +428,42 @@ server.tool(
       return { content: [{ type: 'text', text: serializeModelData({ ...login, online: status.online, good: status.good }) }] };
     } catch (error) {
       return { content: [{ type: 'text', text: `查询失败：${error?.message ?? error}` }], isError: true };
+    }
+  }
+);
+
+// 2026-12-15：关系的读取/打标签/备注——让她在聊天里有权限维护关系表（不绝对，可被推翻）。
+server.tool(
+  'qq_relationship',
+  '读取或维护关系表（只读写 state/relationships.json）：action=get 列出/看一个人；tag 给某人加标签；note 写备注。标签是软的、可被后续聊天推翻；机器人（幽幽子这类）不进表。',
+  {
+    action: z.enum(['get', 'tag', 'note']).optional().default('get'),
+    personId: z.string().optional().describe('QQ 号（personId）'),
+    name: z.string().optional().describe('名字（给名字时可凭名字找人）'),
+    value: z.string().optional().describe('tag 的标签内容 / note 的备注正文'),
+  },
+  async ({ action, personId, name, value }) => {
+    try {
+      const fs = await import('node:fs');
+      const base = new URL('../state', import.meta.url).pathname.replace(/^\/([A-Za-z]:)/, '$1');
+      const store = await import(new URL('../memory-core/relationship-store.js', import.meta.url).href);
+      const data = store.loadRelationships(base);
+      let rel = null;
+      if (personId) rel = (data.relations || []).find((r) => r.personId === String(personId)) || null;
+      if (!rel && name) rel = (data.relations || []).find((r) => r.name === String(name)) || null;
+      if (action === 'get') {
+        if (rel) return { content: [{ type: 'text', text: `${rel.name || rel.personId}：tier=${rel.tier} intimacy=${rel.intimacy} trust=${rel.trust} tags=${JSON.stringify(rel.tags || [])}` }] };
+        const list = (data.relations || []).map((r) => `${r.name || r.personId}（${r.tier}）`).join('、') || '（空）';
+        return { content: [{ type: 'text', text: '关系表：' + list }] };
+      }
+      if (!personId && !name) return { content: [{ type: 'text', text: '要改谁？给 personId 或 name。' }] };
+      if (!rel) rel = store.ensureRelation(data, { personId: personId || name, name: name || '', platform: 'qq', now: Date.now() });
+      if (action === 'tag' && value) rel.tags = [...new Set([...(rel.tags || []), String(value)])];
+      if (action === 'note') rel.note = String(value || '');
+      store.saveRelationships(base, data, Date.now());
+      return { content: [{ type: 'text', text: `已更新：${rel.name || rel.personId} tags=${JSON.stringify(rel.tags || [])} note=${JSON.stringify(rel.note || '')}` }] };
+    } catch (error) {
+      return { content: [{ type: 'text', text: `关系操作失败：${error?.message ?? error}` }], isError: true };
     }
   }
 );
@@ -2556,5 +2593,4 @@ function gameAutoEnabled() {
   } catch { return true; }
 }
 const GAME_AUTO_OFF = { content: [{ type: 'text', text: '游戏自动化总开关是关的（开关面板里那个「游戏自动化」）。要玩先让主人在 http://127.0.0.1:3100/switches 打开它。' }], isError: true };
-
 

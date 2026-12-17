@@ -5,7 +5,7 @@
 //   记忆卡（memory-card.json）是**工作副本**，会压缩、会遗忘、以后还可能做"重复合并"。
 //   一旦合并错了，没有真相可回。所以要先把全量落成人类可读的 txt：
 //     <记忆目录>\full\YYYY-MM-DD.md    每天一个文件，append-only 语义（重跑会重写当天）
-//     D:\大肥鱼记忆\index.json            按天的条数/重要性分布 + 关键词倒排
+//     <记忆根>\index.json            按天的条数/重要性分布 + 关键词倒排
 //
 // 数据源：memory-card-full.jsonl（append-only 全量）+ memory-card.json（工作卡，补齐漏项）
 //

@@ -50,7 +50,7 @@ const git = (argv) => {
 try {
   console.log('当前分支：' + git(['rev-parse', '--abbrev-ref', 'HEAD']).trim());
   console.log('HEAD：' + git(['rev-parse', '--short', 'HEAD']).trim());
-  const url = `https://${OWNER}:${token}@github.com/${OWNER}/${REPO_NAME}.git`;
+  const url = ["https://", OWNER, ":", token, "@github.com/", OWNER, "/", REPO_NAME, ".git"].join("");
   console.log(`推送 ${branch} → github.com/${OWNER}/${REPO_NAME} …`);
   const out = git(['push', url, `${branch}:${branch}`, '--force-with-lease']);
   console.log(mask(out).trim() || '推送完成');

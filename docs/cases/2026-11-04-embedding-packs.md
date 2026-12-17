@@ -3,7 +3,7 @@
 ## 现象
 
 - 向量记忆的三个本地模型（48 MB / 639 MB / 1.2 GB）和运行时如果塞进 SurfCore，更新包会膨胀到 GB 级，不装向量记忆的用户也被迫下载；
-- 之前只有开发机 `D:\ollama` + 外部 `surfcore-embedding` 模式，设置页只填 discovery 路径，没有“安装/选择/启动/卸载”；
+- 之前只有开发机 `<ollama目录>` + 外部 `surfcore-embedding` 模式，设置页只填 discovery 路径，没有“安装/选择/启动/卸载”；
 - 云端只有 provider 配置，没有独立的云端包/key 管理；
 - 用户要求：像语音包一样按需安装，不能打包进 SurfCore。
 

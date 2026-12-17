@@ -1,7 +1,7 @@
 # 交接：主人私聊可读白名单群记忆（+ 两项评估结论）
 
 > 2026-11-04 由优化会话写给发布/协调对话。**视频分镜时间线功能本轮不做**（见 §6）。
-> 工作树：`D:\deepseekwork\surfcore-optimize` · 分支：`feat/optimize`（单优化会话，规则见 `docs/OPTIMIZATION-BACKLOG.md`）。
+> 工作树：`<路径>` · 分支：`feat/optimize`（单优化会话，规则见 `docs/OPTIMIZATION-BACKLOG.md`）。
 
 ## 0. 一句话
 

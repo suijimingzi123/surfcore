@@ -1,4 +1,7 @@
 #!/usr/bin/env python
+import os, sys
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+from _pathcfg import path_of, add_syspath
 # -*- coding: utf-8 -*-
 """mark-skill-ranges.py —— 标出「哪些技能会改变攻击范围」（2026-11-21）。
 
@@ -17,8 +20,8 @@ import os
 import urllib.request
 
 GH = 'https://gh-proxy.com/https://raw.githubusercontent.com/Kengxxiao/ArknightsGameData/master/zh_CN/gamedata/excel/'
-CACHE = r'D:\大肥鱼记忆\游戏\明日方舟\_raw'
-OUT_DIR = r'D:\大肥鱼记忆\书架\方舟游戏机制\_数据'
+CACHE = os.path.join(path_of('memory_root', 'SURFCORE_MEMORY_ROOT') or '', '游戏', '明日方舟', '_raw')
+OUT_DIR = os.path.join(path_of('memory_root', 'SURFCORE_MEMORY_ROOT') or '', '书架', '方舟游戏机制', '_数据')
 TARGET = os.path.join(OUT_DIR, '干员攻击范围.json')
 os.makedirs(CACHE, exist_ok=True)
 

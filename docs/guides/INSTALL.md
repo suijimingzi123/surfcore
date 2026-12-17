@@ -51,7 +51,7 @@ git --version    # 需要能输出 git version 2.x
 SnowLuma 是第三方的 QQ 运行时，**本项目不打包、不代装**（EULA §5.4），你自己下：
 
 1. 打开 <https://github.com/SnowLuma/SnowLuma/releases/latest>；
-2. 下载最新的 Windows 压缩包，解压到一个**路径里没有中文和空格**的目录（例如 `D:\SnowLuma`）；
+2. 下载最新的 Windows 压缩包，解压到一个**路径里没有中文和空格**的目录（例如 `<路径>`）；
 3. 运行里面的启动程序，**用你的 QQ 扫码登录**（建议先用小号）；
 4. 登录后打开它的 **OneBot v11** 设置，记下三样东西：
 

@@ -37,7 +37,7 @@ feat/vector-memory-impl @ 4b7a040
 
 ## 3. 正确的继续方式
 
-在 `D:\deepseekwork\surfcore-memory-impl`：
+在 `<路径>`：
 
 ```powershell
 git status --porcelain        # 必须干净
@@ -73,7 +73,7 @@ Tab：叙事记忆 | 向量记忆
 
 ## 6. 外部四个 zip（仍不在仓库）
 
-目录 `D:\deepseekwork\surfcore-embedding-packs\dist\`：
+目录 `<路径>`：
 
 | 文件 | 大小 | sha256 |
 | --- | --- | --- |

@@ -71,7 +71,12 @@ const asar = findAsar();
 let asarInfo = null;
 if (asar) {
   const buf = fs.readFileSync(asar);
-  const patched = buf.includes(Buffer.from('SessionPersistenceCorruptionError'));
+  let patched = false;
+  try {
+    const { spawnSync } = await import('node:child_process');
+    const r0 = spawnSync(process.execPath, [path.join(REPO, 'scripts', 'patch-dsh-session-guard.mjs'), '--check'], { encoding: 'utf8', timeout: 60000 });
+    patched = /状态：patched/.test(String(r0.stdout || '') + String(r0.stderr || ''));
+  } catch { patched = false; }
   asarInfo = { path: asar, bytes: buf.length, sha256: sha256(buf).slice(0, 16), patched };
 }
 

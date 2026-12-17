@@ -2,7 +2,7 @@
 // Copyright (c) 2026 Derpyu520 and qq-bridge / QSH contributors
 // Part of the surfcore project.
 /**
- * 长期记忆存档检索（只读）：把 `D:\大肥鱼记忆` 里的 txt 书架变成"她能查"的东西。
+ * 长期记忆存档检索（只读）：把 `<记忆根>` 里的 txt 书架变成"她能查"的东西。
  *
  * 背景：记忆卡（600 条）只是"摘要"，原文都在导出的 txt 里（QQ 1707 条 / 18 天、B站 观看+日记）。
  * 0.8.9 里没有任何工具读这些文件，所以她"不确定先查记忆"是查不到的。本模块补上这一层。
@@ -18,7 +18,7 @@ import path from 'node:path';
 import { resolveMemoryRoot } from './paths.js';
 
 // 2026-12-13：路径收口到 paths.js（环境变量 → 已存在目录 → 用户目录），
-// 旧机器上解析结果仍是 D:\大肥鱼记忆，行为不变；新机器自动落到 ~/大肥鱼记忆。
+// 旧机器上解析结果仍是 <记忆根>，行为不变；新机器自动落到 ~/大肥鱼记忆。
 export const DEFAULT_ARCHIVE_DIR = resolveMemoryRoot();
 
 /** 存档根目录：配置 > SURFCORE_MEMORY_ARCHIVE > paths.js 解析。 */
@@ -36,11 +36,11 @@ const LAYOUT = [
   // 所以这里必须允许往下找一层，否则 `QQ\2026-11-22\原文.md` 又搜不到（老问题重演）。
   { source: 'qq', dir: 'QQ', ext: '.md', nested: 'date' },
   { source: 'bili', dir: 'b站', ext: '.md' },
-  // 黑话书架：D:\大肥鱼记忆\黑话\<词>\意思.md / 用法.md（2026-11-10 加）
+  // 黑话书架：<记忆根>\黑话\<词>\意思.md / 用法.md（2026-11-10 加）
   { source: 'slang', dir: '黑话', ext: '.md', nested: true },
-  // 书架：D:\大肥鱼记忆\书架\<书名>\*.txt（2026-11-11 加，按书名成书）
+  // 书架：<记忆根>\书架\<书名>\*.txt（2026-11-11 加，按书名成书）
   { source: 'book', dir: '书架', ext: '.txt', nested: true },
-  // 游戏记忆：D:\大肥鱼记忆\游戏\<游戏名>\*.md（2026-11-15 加）
+  // 游戏记忆：<记忆根>\游戏\<游戏名>\*.md（2026-11-15 加）
   { source: 'game', dir: '游戏', ext: '.md', nested: true },
   // 每日日记（本地模型写的当日总结，2026-11-15 加）
   { source: 'diary', dir: '日记', ext: '.md', nested: false }

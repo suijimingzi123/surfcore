@@ -121,7 +121,7 @@ QQ / 桌宠 / B站 事件
     "packShareUrl": "https://pan.example/s/xxxx?pwd=xxxx",
     "packSharePassword": "xxxx",
     "packShareDir": "embedding",
-    "discoveryFile": "D:\\ollama\\embedding-service.json",
+    "discoveryFile": "<ollama目录>\\embedding-service.json",
     "topK": 4,
     "minScore": 0.4,
     "injectMaxChars": 600,
@@ -191,7 +191,7 @@ node scripts/test-vector-memory-bridge.mjs
 npm run test:audit
 ```
 
-真实链路（需要 `D:\ollama` 或本机 Embedding 服务）：
+真实链路（需要 `<ollama目录>` 或本机 Embedding 服务）：
 
 1. 启动 `surfcore-embedding`；
 2. 设置页「记忆」→「记忆方式」切到向量记忆；

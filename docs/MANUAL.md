@@ -122,6 +122,24 @@ node scripts/knife-admin.mjs rollback <快照文件名>
 
 ---
 
+### 5.5 关系表（社交分区）
+
+```
+文件：state/relationships.json（每联系人一条）
+字段：tier（陌生人→熟人→朋友→亲密→挚友）、intimacy、trust、tags、investment、attachment
+更新：聊天里有冲突/安慰/越界信号会变；信任每天缓慢回升（软上限 40）
+工具：qq_relationship get / tag / note（聊天里让角色自己维护）
+```
+
+机器人（群里的 QQ 机器人）不进关系表；标签是软的、可被后续聊天推翻。
+
+### 5.6 团队协作的 token 监控
+
+`node scripts/team-token-watch.mjs --days=1` 读 DSH 会话日志里的 `assistant/message.usage`，
+覆盖团队队友/内部会话（原有的 token-watch 只覆盖 QQ 会话）。计费含义同 token-watch（cacheRead 单列）。
+
+---
+
 ## 6. 消耗（重要）
 
 实测（标准档，只算 cacheMiss + output）：

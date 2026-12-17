@@ -1,4 +1,7 @@
 #!/usr/bin/env python
+import os, sys
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+from _pathcfg import path_of, add_syspath
 # -*- coding: utf-8 -*-
 """
 asr-run.py —— 把一段音频转成「带时间点的文字」，输出 JSON 给 Node 侧用。
@@ -47,9 +50,9 @@ def main():
         return 1
 
     # 优先用本地模型目录（2026-12-04：funasr 自带下载器会卡在几十 MB 不动；
-    # 直接从 ModelScope 的 resolve 地址拉 model.pt 快 20 倍，放 D:\models\SenseVoiceSmall）
+    # 直接从 ModelScope 的 resolve 地址拉 model.pt 快 20 倍，放 <模型目录>）
     import os
-    local_model = r"D:\models\SenseVoiceSmall"
+    local_model = path_of('asr_model', 'SURFCORE_ASR_MODEL')
     model_arg = local_model if os.path.exists(os.path.join(local_model, "model.pt")) else "iic/SenseVoiceSmall"
 
     try:

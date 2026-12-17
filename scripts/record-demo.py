@@ -1,4 +1,7 @@
 #!/usr/bin/env python
+import os, sys
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+from _pathcfg import path_of, add_syspath
 # -*- coding: utf-8 -*-
 """record-demo.py —— 录「主人的手势演示」（2026-11-21）。
 
@@ -20,7 +23,7 @@ import os
 import sys
 import time
 
-sys.path.insert(0, r'D:\llama\pycv')
+add_syspath('pycv')
 
 import mss
 import numpy as np

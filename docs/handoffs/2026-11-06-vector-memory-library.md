@@ -4,7 +4,7 @@
 分支：`feat/vector-memory-library`
 基线：`dev f86e9f8`
 HEAD：以分支 tip 为准（功能提交 `ccf82e0`；之后只有 docs/manifest follow-up）
-工作树：`D:\deepseekwork\surfcore-vector-library`
+工作树：`<路径>`
 工作区：干净
 净 diff：以分支 tip 为准；功能提交 `ccf82e0` 时为 10 files change，+396 / -13
 
@@ -103,7 +103,7 @@ search "主人最近是不是很累"
 分支：feat/vector-memory-library
 基线：dev f86e9f8
 HEAD：以分支 tip 为准（功能提交 ccf82e0；交接文档更新后会有一个 docs/manifest follow-up）
-工作树：D:\deepseekwork\surfcore-vector-library
+工作树：<路径>
 工作区：干净
 净 diff：以分支 tip 为准（功能提交 ccf82e0 时为 10 files +396/-13；docs follow-up 会额外增加行数）
 

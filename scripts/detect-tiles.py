@@ -1,3 +1,6 @@
+import os, sys
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+from _pathcfg import path_of, add_syspath
 import sys, json, statistics
 from PIL import Image, ImageDraw
 import numpy as np
@@ -17,8 +20,7 @@ R, G, B = a[:, :, 0], a[:, :, 1], a[:, :, 2]
 #  ③ 2026-11-19 傍晚：0-1 演习（暂停+深色地板）里绿格只有 G≈52 / G-R≈30 / G-B≈20，
 #     G>70 会全灭；色相已经能分开草地，亮度门槛就放心降到 G>45。
 import sys as _sys
-if r'D:\llama\pycv' not in _sys.path:
-    _sys.path.insert(0, r'D:\llama\pycv')
+add_syspath('pycv')
 import cv2 as _cv2  # noqa: E402
 
 hsv = _cv2.cvtColor(a.astype(np.uint8), _cv2.COLOR_RGB2HSV)

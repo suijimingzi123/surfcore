@@ -4,7 +4,7 @@
 分支：`feat/vector-memory-next`
 基线：`dev 7972822`
 HEAD：**以分支 tip 为准**（代码基线 `69d26e7`；本交接文档更新后只会有 docs/manifest 提交）
-工作树：`D:\deepseekwork\surfcore-memory-impl`
+工作树：`<路径>`
 工作区：干净
 
 > 一句话：这个分支只应该合并**向量记忆**。中途误改的一键启动 UI 已经 revert；不要把这些启动改动带进 dev。
@@ -18,13 +18,13 @@ HEAD：**以分支 tip 为准**（代码基线 `69d26e7`；本交接文档更新
 为了让新 UI 生效，我把 live 插件 junction 从主 worktree：
 
 ```text
-D:\deepseekwork\surfcore
+<路径>
 ```
 
 切到了功能 worktree：
 
 ```text
-D:\deepseekwork\surfcore-memory-impl
+<路径>
 ```
 
 但配置和 state 是按代码根解析的，结果是：
@@ -248,7 +248,7 @@ test-embedding-packs-wiring / client-contract / ui-contrast 通过
 6. **重建进度**：当前一次请求可能几分钟，后续可做后台任务/进度轮询；
 7. **worktree 状态**：合并完成后由向量会话执行 live 切换：
    - 停 QQ 桥接（避免旧代码进程继续写功能 worktree）；
-   - 把 `~/.dsh/plugins/surfcore` 指回主 worktree `D:\deepseekwork\surfcore\plugins\surfcore`；
+   - 把 `~/.dsh/plugins/surfcore` 指回主 worktree `<路径>`；
    - 重启 DSH，确认记忆页可打开；
    - 之后不再在功能 worktree 保存 QQ 配置，避免 `config.json` 继续分叉。
 
@@ -277,7 +277,7 @@ test-embedding-packs-wiring / client-contract / ui-contrast 通过
 分支：feat/vector-memory-next
 基线：dev 7972822
 HEAD：以分支 tip 为准（代码基线 69d26e7；交接修正后 tip 会再前进一个 docs/manifest 提交）
-工作树：D:\deepseekwork\surfcore-memory-impl
+工作树：<路径>
 状态：干净；test:audit 151/151；regressions/插件测试通过
 
 范围：只合向量记忆 + Embedding 按需安装包。

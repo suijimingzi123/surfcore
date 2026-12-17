@@ -1,9 +1,11 @@
 ﻿# SurfCore 状态窗（2026-12-14）
 # 双击桌面「SurfCore 状态窗」打开；关掉窗口即退出。-Once 只打印一次。
 param([switch]$Once)
-$repo = 'D:\dafeiyu-code\default-workspace\surfcore-main'
-$node = 'D:\feiyu\resources\runtime\primary-runtime\dependencies\node\bin\node.exe'
-$exe  = 'D:\feiyu\DeepSeek Harness.exe'
+$repo = (Split-Path -Parent $PSScriptRoot)
+$lpPath = Join-Path (Split-Path -Parent $PSScriptRoot) 'local-paths.json'
+$lp = if (Test-Path $lpPath) { Get-Content $lpPath -Raw -Encoding UTF8 | ConvertFrom-Json } else { $null }
+$node = if ($lp -and $lp.node) { $lp.node } elseif ($env:SURFCORE_NODE) { $env:SURFCORE_NODE } else { 'node' }
+$exe = if ($lp -and $lp.dsh_exe) { $lp.dsh_exe } elseif ($env:SURFCORE_DSH_EXE) { $env:SURFCORE_DSH_EXE } else { 'DeepSeek Harness.exe' }
 $patchLog  = Join-Path $repo 'state\dsh-patch.log'
 $pluginLog = Join-Path $env:USERPROFILE '.dsh\surfcore\plugin.log'
 $bridgeLog = Join-Path $repo 'state\bridge.log'

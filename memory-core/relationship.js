@@ -60,6 +60,9 @@ export function createRelation({ personId, name = '', platform = 'qq', now = Dat
     disclosure: { depth: 1, topics: [], sensitiveShared: 0 },
     boundaries: [],
     interactions: 0,
+    // 2026-12-16（文献细化）：投入/披露广度/依恋，都是软字段、可空、可被后续推翻
+    investment: 0,
+    attachment: '',
     lastInteractionAt: now,
     createdAt: now,
     history: [],
@@ -102,6 +105,7 @@ export function recordInteraction(relation, signal = {}, now = Date.now()) {
   }
 
   rel.interactions = (rel.interactions ?? 0) + 1;
+  rel.investment = Number(rel.investment ?? 0) + 1;   // 一起聊/做事就是投入（软计数）
   rel.lastInteractionAt = now;
   rel.history = [...(rel.history ?? []), { at: now, type, weight: gain, depth }].slice(-50);
   rel.tier = relationTier(rel);
@@ -116,7 +120,10 @@ export function decayRelation(relation, now = Date.now(), { perDay = 0.15, floor
   // 2026-12-14：地板只做"下限保护"，**绝不能反向抬高**（否则 5.4→6 越放越亲）
   const current = clamp(relation.intimacy ?? 0);
   const next = Math.min(current, Math.max(floor, current - days * perDay));
-  const rel = { ...relation, intimacy: next, tier: 'stranger' };
+  // 2026-12-16：不宽恕随时间慢慢下降（N=245 纵向研究）→ 信任按天缓慢回升到 40（只升不降，软上限）
+  const curTrust = Number(relation.trust ?? 0);
+  const trustNext = curTrust < 40 ? Math.min(40, curTrust + days * 0.05) : curTrust;
+  const rel = { ...relation, intimacy: next, trust: trustNext, tier: 'stranger' };
   rel.tier = relationTier(rel);
   return rel;
 }

@@ -275,7 +275,7 @@ QQ 消息 / B站 唤醒
   "backend": "ollama",
   "loaded_model": "bge-m3",
   "loaded_since": "2026-11-02T10:00:00+08:00",
-  "models_dir": "C:\\Users\\...\\embedding\\models",
+  "models_dir": "<路径>",
   "cloud": {"enabled": false},
   "last_error": null
 }

@@ -22,8 +22,8 @@
 | 稳定版 | `0.8.8` |
 | 最新 dev 构建 | `0.8.8-dev.1` |
 | 远端 `dev` | `404649d`（测试机当前基线） |
-| 测试机开发目录 | `D:\dshwork\surfcore-dev` |
-| 测试机运行目录 | `D:\dshwork\surfcore`（**只运行，不改**） |
+| 测试机开发目录 | `<路径>` |
+| 测试机运行目录 | `<路径>`（**只运行，不改**） |
 | 测试机环境审计 | 已通过：audit 143/143、插件 0 失败 |
 | bundle 通道 | 已验证可用 |
 | 当前任务 | **无**；测试机待命，不要自行开工 |
@@ -51,7 +51,7 @@
 - 打 bundle：
 
 ```powershell
-git bundle create D:\dshwork\_handoff\feat-opt-<topic>.bundle origin/dev..feat/opt-<topic>
+git bundle create <路径><topic>.bundle origin/dev..feat/opt-<topic>
 ```
 
 - 把 bundle 路径、分支、commit、测试结果、改动文件发用户。
@@ -80,7 +80,7 @@ PAT 暂不发放。需要时由协调会话书面授权，且只给 feature 分�
 
 ## 5. 硬规则
 
-- 不改 `D:\dshwork\surfcore` 运行目录；
+- 不改 `<路径>` 运行目录；
 - 不把 `config.json`、`state/`、`~/.dsh`、token、cookie 提交/打包/贴出；
 - 不原样上传 130 条聊天记录或 68 条含昵称的反馈；需要时由用户/协调会话摘要；
 - 不为了让测试变绿改断言；

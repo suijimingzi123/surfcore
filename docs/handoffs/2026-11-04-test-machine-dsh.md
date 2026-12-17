@@ -21,7 +21,7 @@
 已知（来自 2026-11-02 验收报告）：
 
 - Windows 11，SurfCore 是 **zip 安装**；
-- 安装目录可能是 `D:\dshwork\surfcore`（以实际为准）；
+- 安装目录可能是 `<路径>`（以实际为准）；
 - 状态目录 `~/.dsh/surfcore`，桥接控制台 `http://127.0.0.1:3100`；
 - 之前这台机器**没有 git**，也没有源码仓库；只有安装后的运行目录。
 
@@ -30,8 +30,8 @@
 ```powershell
 node -v
 git --version
-Test-Path D:\dshwork\surfcore
-Get-Content D:\dshwork\surfcore\package.json -Raw | ConvertFrom-Json | Select-Object version
+Test-Path <路径>
+Get-Content <路径> -Raw | ConvertFrom-Json | Select-Object version
 ```
 
 如果 `git` 不存在、或没有源码仓库，**先不要接优化任务**，先做 §2 环境准备。
@@ -42,15 +42,15 @@ Get-Content D:\dshwork\surfcore\package.json -Raw | ConvertFrom-Json | Select-Ob
 
 - Git for Windows；
 - Node.js（与运行 SurfCore 的版本一致，建议 20+）；
-- 一个**独立的工作目录**，例如 `D:\dshwork\surfcore-dev`，不要直接改正在运行的安装目录。
+- 一个**独立的工作目录**，例如 `<路径>`，不要直接改正在运行的安装目录。
 
 ### 2.2 获取源码
 
 优先从公开仓库拉 `dev` 分支：
 
 ```powershell
-git clone --branch dev https://github.com/Mieksido/surfcore.git D:\dshwork\surfcore-dev
-cd D:\dshwork\surfcore-dev
+git clone --branch dev https://github.com/Mieksido/surfcore.git <路径>
+cd <路径>
 git log --oneline -3
 node -e "console.log(require('./package.json').version)"
 ```
@@ -198,7 +198,7 @@ git diff --cached | Select-String -Pattern 'github_pat_|ghp_|sk-|Bearer|BDUSS|co
 测试机：
 
 ```powershell
-cd D:\dshwork\surfcore-dev
+cd <路径>
 git switch -c feat/opt-<topic> origin/dev
 # 改代码、测试、提交
 git push -u origin feat/opt-<topic>
@@ -244,7 +244,7 @@ git worktree add ..\review-opt <hash>
 测试机：
 
 ```powershell
-git bundle create D:\dshwork\opt-topic.bundle origin/dev..feat/opt-<topic>
+git bundle create <路径> origin/dev..feat/opt-<topic>
 ```
 
 把 `.bundle` 文件通过网盘/聊天文件/U盘传给用户，用户放到协调会话能读到的路径。
@@ -252,7 +252,7 @@ git bundle create D:\dshwork\opt-topic.bundle origin/dev..feat/opt-<topic>
 协调会话：
 
 ```powershell
-git fetch D:\path\opt-topic.bundle feat/opt-<topic>:feat/opt-<topic>
+git fetch <路径> feat/opt-<topic>:feat/opt-<topic>
 ```
 
 ### 9.4 备用通道 2：format-patch（最小传输）
@@ -260,13 +260,13 @@ git fetch D:\path\opt-topic.bundle feat/opt-<topic>:feat/opt-<topic>
 测试机：
 
 ```powershell
-git format-patch origin/dev..HEAD -o D:\dshwork\patches
+git format-patch origin/dev..HEAD -o <路径>
 ```
 
 把 `patches` 目录打包传过来；协调会话：
 
 ```powershell
-git am D:\path\patches\*.patch
+git am <路径>
 ```
 
 注意：patch 不含二进制/大文件，多提交时容易漏；只适合小改动。

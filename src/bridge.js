@@ -16597,6 +16597,25 @@ function reportSnowlumaHealth() {
     // 记忆卡原料：在静默/审批/命令等分支之前记录，避免「主人说的话没进记忆」。
     noteSecretInInbound(key, plainContent || textContent, isOwner);
     recordMemoryInboxEvent({ key, kind, event, plainContent, textContent, isOwner, quoteTargetIsSelf });
+    // 2026-12-15：每条收到的消息 → 关系信号（吵架/安慰/越界），让关系随聊天真的变化。
+    // 不阻塞主流程；失败只丢这一次信号。
+    if (kind === 'private' || isOwner) {
+      try {
+        const rtl = path.join(ROOT, 'memory-core', 'relationship-runtime.js');
+        const rsl = path.join(ROOT, 'memory-core', 'relationship-store.js');
+        Promise.all([import('file:///' + rtl.replace(/\\\\/g, '/')), import('file:///' + rsl.replace(/\\\\/g, '/'))]).then(([rt, rs]) => {
+          const base = path.join(ROOT, 'state');
+          const data = rs.loadRelationships(base);
+          rt.applyChatToRelationship(data, {
+            personId: String(event.user_id ?? ''),
+            name: kind === 'group' ? (event.sender?.card || event.sender?.nickname || String(event.user_id ?? '')) : '主人',
+            text: plainContent || textContent || '',
+            now: Date.now(),
+          });
+          rs.saveRelationships(base, data, Date.now());
+        }).catch(() => {});
+      } catch {}
+    }
     if (kind === 'group') {
       recordFishWindow(key, displayName, event.user_id, { isOwner });
     }
@@ -18277,5 +18296,4 @@ main().catch((error) => {
   console.error('[bridge] 启动失败:', error);
   process.exit(1);
 });
-
 

@@ -31,7 +31,7 @@ audit：143/143
 
 ## 2. 工作方式（刚性）
 
-- 工作树：`D:\deepseekwork\surfcore-optimize`（**已建好**，当前分支 `feat/optimize`，从 `dev @ 198a51a` 切出）；
+- 工作树：`<路径>`（**已建好**，当前分支 `feat/optimize`，从 `dev @ 198a51a` 切出）；
 - 每个优化可再切 `feat/optimize-<topic>`，做完一个就发合并请求；
 - **禁止 `git add -A`**，只 add 自己的路径；
 - 不直接改 `dev` / `main`、不 bump 版本、不打 tag、不发 Release；
@@ -127,7 +127,7 @@ audit：143/143
 ## 7. 验证命令
 
 ```powershell
-cd D:\deepseekwork\surfcore-optimize
+cd <路径>
 git status --porcelain
 npm run test:audit
 cd plugins/surfcore; npm test; cd ../..

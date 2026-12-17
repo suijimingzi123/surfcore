@@ -1,3 +1,14 @@
+## 1.0.2 (2026-12-17)
+
+- 精简(slim)：`knife-admin slim --days=N`（默认 dry-run，写前快照，原文进全量档案）；见 docs/PRUNING-DESIGN.md
+- 关系（社交分区）接线：bridge 私聊/主人消息 → 冲突/安慰/越界信号 → 更新关系；MCP `qq_relationship`(get/tag/note)；investment/attachment 字段、trust 随时间缓回 40
+- 复习变牢扩到普通记忆（注入过的近期/长期事实也记 hits）；dormant 标记不再进注入
+- 团队协作 token 监控：`scripts/team-token-watch.mjs`（读 DSH session 的 assistant/message.usage，含队友）
+- 修 bili-whale 连续四次「用了没 import」(activePlatformStateDir/readPersonaLayerText/composePersonaLayers/buildPersonaIdentity+personaNameFromCard)+测试遍历
+- DSH 0.3.0-rc.2 适配；docs/MODEL-UPGRADE.md；prep 补丁判定改用 guard --check
+- 文档：RELATIONSHIP-DETAILS / RECENT-TIER-RETRIEVAL / MODEL-UPGRADE / PRUNING-DESIGN / README 关系+slim / MANUAL
+- 发布脱敏：本机绝对路径清零（privacy-scan 0）；新增 scripts/_pathcfg.py + local-paths.json（不入库）
+
 ## 1.0.1 (2026-12-14)
 
 - 修 DSH 0.3 升级后浮窗 401/404：插件本地服务（127.0.0.1 随机端口），不再依赖宿主路由鉴权
@@ -1141,7 +1152,7 @@
 
 ### 修复（原生「浏览…」选中文目录后路径乱码）
 
-- **现象**：设置页「导入离线包」选中文目录（如 `D:\...\中文oice-local`），弹窗报
+- **现象**：设置页「导入离线包」选中文目录（如 `<路径>`），弹窗报
   `IMPORT_PATH_NOT_FOUND`，路径里出现 `�`/`◆`；实际目录存在。
 - **根因**：Windows PowerShell 5.1 重定向 stdout 用 GBK，Node 按 UTF-8 解码 → 中文路径损坏。
 - **修法**：PowerShell 把选中的路径写进 UTF-8 临时文件，Node 读文件后删除，不再解析 stdout；
@@ -1268,7 +1279,7 @@
 ### 修复（SnowLuma 装在自定义目录时「检测已安装」找不到）
 
 - **检测不再只猜固定目录**：候选顺序改为「用户手选 > `snowluma.launcherPath`/`homeDir` >
-  环境变量 > 常见位置」，装在 `D:\软件\SnowLuma2` 这类地方的也能被手选路径救回来。
+  环境变量 > 常见位置」，装在 `<路径>` 这类地方的也能被手选路径救回来。
 - **概览卡片新增「浏览…」**：选 SnowLuma2 解压出来的根目录（里面有 `app`）即可，选 `app` 目录、
   `app\launcher.bat` 或 `SnowLuma.exe` 也能自动归一到根目录；选完立刻验证并保存。
 - **显式选的路径只验证它**：不会"检测成功"却悄悄保存了另一份安装。
@@ -1482,7 +1493,7 @@
 
 ### 修复
 
-- **SnowLuma「装好了但检测不到」**：用户填 `D:\Tools\SnowLuma2` 时，代码只取 `dirname` → 算成 `D:\Tools`，
+- **SnowLuma「装好了但检测不到」**：用户填 `<路径>` 时，代码只取 `dirname` → 算成 `<路径>`，
   而配置在 `SnowLuma2` 下的 `app/config` 里，于是永远检测不到。现在候选目录展开为
   `填写路径 / 填写路径pp / 上一级 / 上一级pp`；`SnowLuma home（app 目录）` 也加了「浏览…」和更清楚的说明。
 

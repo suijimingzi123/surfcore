@@ -1,6 +1,6 @@
 ' Hidden launcher for Windows scheduled tasks.
 ' wscript.exe is a GUI-subsystem host, so no console window flashes.
-' Usage: wscript.exe //nologo run-hidden.vbs "G:\path\script.cmd"
+' Usage: wscript.exe //nologo run-hidden.vbs "C:\path\script.cmd"
 Option Explicit
 Dim sh, cmd, target
 If WScript.Arguments.Count = 0 Then

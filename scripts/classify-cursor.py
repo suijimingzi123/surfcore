@@ -1,3 +1,6 @@
+import os, sys
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+from _pathcfg import path_of, add_syspath
 import sys, json
 from PIL import Image
 import numpy as np
@@ -18,8 +21,7 @@ green = (G >= 80) & ((G - R) >= 25) & ((G - B) >= 15)
 red = (R > 80) & (R - G > 20) & (R - B > 8)
 
 # 2026-11-19：加色相闸门（可放置格是青绿 hue 65~75；草地是黄绿 hue 35~55）
-if r'D:\llama\pycv' not in sys.path:
-    sys.path.insert(0, r'D:\llama\pycv')
+add_syspath('pycv')
 try:
     import cv2
     hsv = cv2.cvtColor(crop.astype(np.uint8), cv2.COLOR_RGB2HSV)

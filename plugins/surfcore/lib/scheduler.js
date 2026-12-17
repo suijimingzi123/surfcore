@@ -37,6 +37,8 @@ import {
 import { resolvePersonaFile } from './persona.js'
 // 2026-12-13：删向量 import 时连带删掉了这行（生物钟启动因此报 not defined）
 import { activePlatformStateDir, readPersonaLayerText } from '../../../src/character-persona.js'
+import { composePersonaLayers } from '../../../src/persona-layers.js'
+import { buildPersonaIdentity, personaNameFromCard } from '../../../src/persona-identity.js'
 import { readUnified } from './store.js'
 import { memoryCardPromptBlock } from './memory-card.js'
 import { buildSelfIdentityBlock, readQqSelfIdentity } from '../../../src/self-identity.js'

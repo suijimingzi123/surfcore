@@ -24,8 +24,8 @@
 | 最新 dev 构建 | `0.8.8-dev.1` |
 | 集成分支 | `dev`（从 GitHub 拉） |
 | 源码仓库 | `https://github.com/Mieksido/surfcore` |
-| 测试机现有安装 | 可能是 `D:\dshwork\surfcore`（zip 安装，**不要直接改它**） |
-| 建议源码目录 | `D:\dshwork\surfcore-dev` |
+| 测试机现有安装 | 可能是 `<路径>`（zip 安装，**不要直接改它**） |
+| 建议源码目录 | `<路径>` |
 | 当前优化队列 | OPT-001 已完成；OPT-002 暂缓；OPT-003 待评估 |
 
 ## 3. 权限
@@ -46,7 +46,7 @@
 - `git push --force`；
 - 改版本号、打 tag、发 Release（dev Pre-release 也要等书面授权）；
 - 把 `config.json`、`state/`、`~/.dsh`、token、cookie 提交或贴出；
-- 修改正在运行的 `D:\dshwork\surfcore` 安装目录。
+- 修改正在运行的 `<路径>` 安装目录。
 
 ## 4. 第一次环境准备
 
@@ -55,8 +55,8 @@
 ```powershell
 node -v
 git --version
-Test-Path D:\dshwork\surfcore
-Get-Content D:\dshwork\surfcore\package.json -Raw | ConvertFrom-Json | Select-Object version
+Test-Path <路径>
+Get-Content <路径> -Raw | ConvertFrom-Json | Select-Object version
 ```
 
 - 没有 Git：安装 Git for Windows；
@@ -65,8 +65,8 @@ Get-Content D:\dshwork\surfcore\package.json -Raw | ConvertFrom-Json | Select-Ob
 ### 4.2 拉源码
 
 ```powershell
-git clone --branch dev https://github.com/Mieksido/surfcore.git D:\dshwork\surfcore-dev
-cd D:\dshwork\surfcore-dev
+git clone --branch dev https://github.com/Mieksido/surfcore.git <路径>
+cd <路径>
 git log --oneline -3
 node -e "console.log(require('./package.json').version)"
 ```
@@ -133,7 +133,7 @@ PR base = `dev`。协调会话会 `git fetch` 你的分支，审 diff、跑测�
 ### 备用 1：git bundle（不能 push 时）
 
 ```powershell
-git bundle create D:\dshwork\opt-<topic>.bundle origin/dev..feat/opt-<topic>
+git bundle create <路径><topic>.bundle origin/dev..feat/opt-<topic>
 ```
 
 把 `.bundle` 文件通过网盘/聊天文件传给用户。
@@ -141,7 +141,7 @@ git bundle create D:\dshwork\opt-<topic>.bundle origin/dev..feat/opt-<topic>
 ### 备用 2：format-patch（小改动）
 
 ```powershell
-git format-patch origin/dev..HEAD -o D:\dshwork\patches
+git format-patch origin/dev..HEAD -o <路径>
 ```
 
 ### 不要

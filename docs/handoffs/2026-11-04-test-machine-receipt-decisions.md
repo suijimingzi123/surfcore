@@ -14,7 +14,7 @@
 所以现在**不要追本地未推送的 dev**，先以 `origin/dev` 为基线；等协调会话下次发 dev 时再同步：
 
 ```powershell
-cd D:\dshwork\surfcore-dev
+cd <路径>
 git fetch origin
 git status --porcelain
 # 当前保持在 origin/dev 404649d 即可，不要 merge 不存在的本地提交
@@ -24,8 +24,8 @@ git status --porcelain
 
 ### D1：工作流以 11-04 交接为准
 
-- 新优化一律在 `D:\dshwork\surfcore-dev`，分支 `feat/opt-*`，PR base `dev`；
-- `D:\dshwork\surfcore` 是**运行中的安装 + 旧 git 工作区**（`test-opt` + 0.8.8 覆盖层），
+- 新优化一律在 `<路径>`，分支 `feat/opt-*`，PR base `dev`；
+- `<路径>` 是**运行中的安装 + 旧 git 工作区**（`test-opt` + 0.8.8 覆盖层），
   **不要改它**，也不要拿它当开发仓库；
 - 11-02 的 `TEST-MACHINE-WORKFLOW.md` 标记为“历史/仅适用于应用内更新验收”，
   不再作为新优化流程；导入时保留文件但加废弃说明。

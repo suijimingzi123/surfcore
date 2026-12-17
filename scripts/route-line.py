@@ -1,4 +1,7 @@
 #!/usr/bin/env python
+import os, sys
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+from _pathcfg import path_of, add_syspath
 # -*- coding: utf-8 -*-
 """route-line.py —— 从一帧里找回「出怪红线」的完整走向（2026-11-19）。
 
@@ -19,7 +22,7 @@
 import json
 import sys
 
-sys.path.insert(0, r'D:\llama\pycv')
+add_syspath('pycv')
 
 import numpy as np
 import cv2

@@ -7,7 +7,7 @@
 
 | | |
 | --- | --- |
-| 版本 | `1.0.1` |
+| 版本 | `1.0.2` |
 | 目标 DSH | `0.2.1-rc.2 或更新（rc.3 已能安装，功能未完整回归）`（`npm run verify:adaptation` 可逐项复核） |
 | 平台 | Windows（沙箱 ACL / SnowLuma / 启动脚本都与它绑定） |
 | 许可 | MIT（SnowLuma 是第三方专有运行时，**不随本仓库分发**） |
@@ -37,7 +37,7 @@
 两个实测踩过的点（v0.4.5）：
 
 - **必须从仓库根目录安装**：插件里有 19 处 `../../../src/xxx.js`（人设、存储、token 预算等），
-  只装 `plugins/surfcore` 会去找 `D:\src\...` 然后报模块不存在。
+  只装 `plugins/surfcore` 会去找 `<路径>` 然后报模块不存在。
 - **装完要刷新页面**（F5）或重启 DSH：客户端模块图是页面加载时的快照，新 bundle 要重新拉，
   否则设置里暂时看不到 SurfCore —— 不是装坏了。
 
@@ -246,6 +246,32 @@ node scripts/verify-dsh-020-adaptation.mjs      # 对本机 DSH 版本逐项复�
 - 新建：设置页「角色」→ 新建（或复制 `examples/character/` 到 `~/.dsh/surfcore/characters/<id>/`）。
 - 记忆：QQ/B站/桌宠 三个场景写进**同一张卡**；每 10 分钟摄取一次，会衰减、会遗忘、80/90/100% 告警。
 - 示例人格卡在 `roles/`（已脱敏），记忆卡空壳在 `examples/`。
+
+### 3.7.1 刀的日常维护命令
+
+```bash
+node scripts/knife-admin.mjs check              # 自检（分区/重复/空文本）
+node scripts/knife-admin.mjs budget [档位]       # 注入预算报告
+node scripts/knife-admin.mjs snapshot [标签]     # 拍快照（改数据前先拍）
+node scripts/knife-admin.mjs rollback <快照文件>  # 回滚（会先自动再拍一张）
+node scripts/knife-admin.mjs slim --days=30     # 精简计划（默认 dry-run，不写）
+node scripts/knife-admin.mjs slim --days=30 --apply  # 真执行：写前自动快照，移出的原文进全量档案
+```
+
+`slim` 的保护规则：pinned/手动记录/技能/情绪/失败/语义(sm)/程序(pm)/技能(so)，
+以及最近 N 天内的记录都不动；原文档案（`memory-card-full.jsonl`）只增不删。
+详见 `docs/PRUNING-DESIGN.md`。
+
+### 3.7.2 关系（社交分区）
+
+关系表在 `state/relationships.json`（每联系人一条：tier/intimacy/trust/tags/investment/attachment）。
+
+- **会随聊天变**：桥接收到私聊/主人消息时检测信号（吵架/越界/安慰），更新数值并按规则重算层级；信任随时间缓慢回升（只升不降，软上限 40）。
+- **她可以自己维护**：给肥鱼一个工具 `qq_relationship`（MCP，`memory` 权限）：
+  - `action=get` 看关系表 / 某个人
+  - `action=tag` 加标签（软标签，可被后续聊天推翻）
+  - `action=note` 写备注
+- **机器人不进表**（例如群里的 QQ 机器人）；标签支持带引号的“傲娇式加引号”写法。
 
 ### 3.8 浏览器控制台（可选）
 

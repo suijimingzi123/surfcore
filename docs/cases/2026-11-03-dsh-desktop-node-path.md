@@ -21,7 +21,7 @@ DSH Desktop 点击「重启桥接」失败：
 ```text
 process.env.DSH_NODE
 ~/.dsh/dsh-runtimes/.../node.exe
-C:\Program Files\nodejs\node.exe
+<路径> Files\nodejs\node.exe
 ```
 
 没有查 DSH Desktop 安装目录：
@@ -47,7 +47,7 @@ return process.execPath   // Harness.exe
 - DSH_NODE；
 - 安装目录 `resources/runtime/primary-runtime/.../node.exe` / `node`；
 - 用户缓存 `~/.dsh/dsh-runtimes/...`；
-- `C:\Program Files\nodejs\node.exe`；
+- `<路径> Files\nodejs\node.exe`；
 - 都找不到才返回 `process.execPath`，保留明确报错。
 
 `paths.js` 改为 re-export，旧 import 不变。

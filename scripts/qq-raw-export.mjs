@@ -68,7 +68,7 @@ for (const file of INBOX_FILES) {
 // ── 第二份：state/related/*.jsonl（scripts/related-archive.mjs 采的"和她有关的原文"）──
 // 为什么要这份：related-archive 一直在跑（计划任务 SurfCore-相关消息采集），
 // 但它的输出在仓库的 state/related/ 下，而检索工具（src/memory-archive.js 的 LAYOUT）
-// 只扫 D:\大肥鱼记忆\，两边没接上 → 她的原文一直存着却搜不到。
+// 只扫 <记忆根>\，两边没接上 → 她的原文一直存着却搜不到。
 const RELATED_DIR = process.env.QQ_RELATED_DIR || path.join('D:\\大肥鱼记忆', 'QQ', '_原文')
 const relatedByDay = new Map()
 try {

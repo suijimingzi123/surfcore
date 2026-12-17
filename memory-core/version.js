@@ -11,8 +11,8 @@
  * 发版时由 release 脚本更新 BUILD_ID（版本号 + 日期 + 短哈希）。
  */
 export const PROJECT = 'surfcore';
-export const VERSION = '1.0.1';
-export const BUILD_ID = 'surfcore-1.0.1-20261214';
+export const VERSION = '1.0.2';
+export const BUILD_ID = 'surfcore-1.0.2-20261214';
 export const HOMEPAGE = 'github.com/suijimingzi123/surfcore';   // 不写协议：核心目录零外联（详情页显示时自动补协议头）
 
 export function buildInfo() {

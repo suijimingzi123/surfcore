@@ -22,8 +22,8 @@
 【第一步：先摸清环境，只读，不要改任何东西】
 1. 找到 SurfCore 安装目录：在下面几个路径里找带 `plugins/surfcore/package.json` 的那个：
    - %USERPROFILE%\surfcore
-   - D:\surfcore
-   - C:\surfcore
+   - <路径>
+   - <路径>
    - %USERPROFILE%\Documents\surfcore
    如果都不在，问我。
 2. 读它的 `package.json`，告诉我当前版本号。

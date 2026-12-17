@@ -9,8 +9,8 @@
 ## 根因
 
 - 为验证向量记忆 UI，把 live 插件 junction 从主 worktree
-  `D:\deepseekwork\surfcore` 切到功能 worktree
-  `D:\deepseekwork\surfcore-memory-impl`；
+  `<路径>` 切到功能 worktree
+  `<路径>`；
 - 旧代码根的运行时状态和配置是**相对代码根**解析的：
   - `state/voice-packs` 在主 worktree；
   - `config.json`（QQ/SnowLuma 配置）在主 worktree，功能 worktree 是空默认；
@@ -25,7 +25,7 @@
    - `voice-tts` 同理；
 2. SnowLuma：备份功能 worktree 的空配置后，从主 worktree 复制 `config.json`：
    - `allowLaunch:true`
-   - `launcherPath:D:\deepseekwork\SnowLuma2`
+   - `launcherPath:<路径>`
    - accessToken 恢复；
    - 备份：`~/.dsh/surfcore/backups/config-feature-before-main-restore-20261105-211239.json`；
 3. 桥接 `/api/voice/packs` 验证两个包 `installed:true`；

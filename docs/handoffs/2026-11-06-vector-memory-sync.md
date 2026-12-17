@@ -91,14 +91,14 @@ test:audit：151/151
 旧工作树：
 
 ```text
-D:\deepseekwork\surfcore-vector-library
+<路径>
 分支 feat/vector-memory-library @ cd834ed
 ```
 
 它已经被合并进 dev，不要继续在旧分支上叠新提交。建议：
 
 ```powershell
-cd D:\deepseekwork\surfcore-vector-library
+cd <路径>
 git status --porcelain          # 必须干净
 git switch -c feat/vector-memory-cloud dev
 ```

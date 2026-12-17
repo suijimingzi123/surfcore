@@ -1,4 +1,7 @@
 #!/usr/bin/env python
+import os, sys
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+from _pathcfg import path_of, add_syspath
 # -*- coding: utf-8 -*-
 """build-ranges.py —— 扒「所有干员的攻击范围」+「技能改变后的范围」（2026-11-21）。
 
@@ -25,8 +28,8 @@ import sys
 import urllib.request
 
 GH = 'https://gh-proxy.com/https://raw.githubusercontent.com/Kengxxiao/ArknightsGameData/master/zh_CN/gamedata/excel/'
-OUT_DIR = r'D:\大肥鱼记忆\书架\方舟游戏机制\_数据'
-CACHE = r'D:\大肥鱼记忆\游戏\明日方舟\_raw'
+OUT_DIR = os.path.join(path_of('memory_root', 'SURFCORE_MEMORY_ROOT') or '', '书架', '方舟游戏机制', '_数据')
+CACHE = os.path.join(path_of('memory_root', 'SURFCORE_MEMORY_ROOT') or '', '游戏', '明日方舟', '_raw')
 os.makedirs(OUT_DIR, exist_ok=True)
 os.makedirs(CACHE, exist_ok=True)
 

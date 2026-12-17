@@ -12,7 +12,7 @@
 | --- | --- |
 | 系统 | Windows 11 |
 | SurfCore | `feat/vector-memory-impl`（基于 dev `a5e19be`） |
-| Embedding 服务 | `surfcore-embedding 1.0.0`，Ollama 0.40.13，`D:\ollama` |
+| Embedding 服务 | `surfcore-embedding 1.0.0`，Ollama 0.40.13，`<ollama目录>` |
 | 模型 | bge-m3 / qwen3-embedding-0.6b / bge-small-zh-v1.5 |
 
 ## 根因
@@ -64,7 +64,7 @@
   - 模型空间不一致 → `vector.model-space-mismatch`，不写索引；
   - 维度不一致 → `vector.dimension-mismatch`；
   - 注入块有硬上限；无命中不注入。
-- 手工/集成：真实 `D:\ollama` 三模型已单独验收（1024/1024/512、digest、413/200）；SurfCore 侧尚未在真实 QQ 唤醒里肉眼确认 `【想起的旧事】`（需要重启桥接 + 真消息）。
+- 手工/集成：真实 `<ollama目录>` 三模型已单独验收（1024/1024/512、digest、413/200）；SurfCore 侧尚未在真实 QQ 唤醒里肉眼确认 `【想起的旧事】`（需要重启桥接 + 真消息）。
 - 云 provider：Embedding 服务已实现 OpenAI 兼容 provider（endpoint/key/space 走服务环境变量，有 mock 测试）；SurfCore 侧已接 `provider=cloud` + `cloudModel/cloudModelSpace` 配置与 UI，但**没有真实 key，未做真实云端调用**。
 - 桌宠：`buildPetMemoryEvents` 的一问一答写共享 inbox；`rememberEvents` 现在只要叙事或向量任一存储开着就继续写（有接线测试）。
 - 未验证：真实 QQ 端到端、B站 唤醒的 vector 读取（v1 只接了 QQ 唤醒）、设置页实际点击、真实云端、Recall@5/MRR 效果评测。

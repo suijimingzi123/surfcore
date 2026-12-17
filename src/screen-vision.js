@@ -118,7 +118,7 @@ export async function captureGameWindow({ maxWidth = 640, titles = GAME_TITLES, 
 
 export function captureWindow({ title = '明日方舟', maxWidth = 640, out } = {}) {
   const exe = path.join(ROOT, '..', '..', '..', 'llama', 'tools', 'screenshot.exe');
-  const bin = fs.existsSync(exe) ? exe : 'D:\llama\tools\screenshot.exe';
+  const bin = fs.existsSync(exe) ? exe : (process.env.SURFCORE_SCREENSHOT || 'screenshot.exe');
   const file = out || path.join(os.tmpdir(), `dsh-game-${Date.now()}.jpg`);
   return new Promise((resolve, reject) => {
     const p = spawn(bin, [title, file, String(maxWidth), '80'], { windowsHide: true });

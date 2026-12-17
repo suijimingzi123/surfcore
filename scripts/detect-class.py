@@ -1,4 +1,7 @@
 #!/usr/bin/env python
+import os, sys
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+from _pathcfg import path_of, add_syspath
 # -*- coding: utf-8 -*-
 """detect-class.py —— 认「卡片左上角的职业图标」（2026-11-24 v3，实测版）。
 
@@ -20,12 +23,12 @@ import json
 import os
 import sys
 
-sys.path.insert(0, r'D:\llama\pycv')
+add_syspath('pycv')
 
 import numpy as np
 import cv2
 
-TEMPLATE_DIR = r'D:\dafeiyu-code\default-workspace\surfcore-main\assets\game\classes'
+TEMPLATE_DIR = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), 'assets', 'game', 'classes')
 CLASSES = ['先锋', '近卫', '重装', '狙击', '术师', '医疗', '辅助', '特种', '召唤物']
 SCALES = (0.8, 1.0, 1.2, 1.4, 1.7, 2.0, 2.3)
 FIND_THRESH = 0.45
@@ -99,7 +102,7 @@ _OCR = None
 def _ocr():
     global _OCR
     if _OCR is None:
-        sys.path.insert(0, r'D:\llama\pyocr')
+        add_syspath('pyocr')
         from rapidocr_onnxruntime import RapidOCR
         _OCR = RapidOCR()
     return _OCR

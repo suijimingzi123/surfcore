@@ -1,4 +1,7 @@
 #!/usr/bin/env python
+import os, sys
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+from _pathcfg import path_of, add_syspath
 # -*- coding: utf-8 -*-
 """deploy-worker.py —— 常驻部署工作进程（2026-11-18）。
 
@@ -16,9 +19,8 @@ import os
 import sys, json, time, ctypes
 from ctypes import wintypes
 
-# cv2 / numpy 装在 D:\llama\pycv；自己加一条，别指望调用方一定传 PYTHONPATH
-if r'D:\llama\pycv' not in sys.path:
-    sys.path.insert(0, r'D:\llama\pycv')
+# cv2 / numpy 装在 pycv；自己加一条，别指望调用方一定传 PYTHONPATH
+add_syspath('pycv')
 
 import numpy as np
 import cv2
@@ -242,7 +244,7 @@ def get_ocr():
         return None
     _OCR_TRIED = True
     try:
-        sys.path.insert(0, r'D:\llama\pyocr')
+        add_syspath('pyocr')
         from rapidocr_onnxruntime import RapidOCR
         t0 = time.time()
         _OCR = RapidOCR()

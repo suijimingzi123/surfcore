@@ -1,4 +1,7 @@
 #!/usr/bin/env python
+import os, sys
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+from _pathcfg import path_of, add_syspath
 # -*- coding: utf-8 -*-
 """detect-enemies.py —— 敌情检索原型（2026-11-19）。
 
@@ -21,9 +24,8 @@
 import json
 import sys
 
-# cv2 / numpy 装在 D:\llama\pycv；不自己加这条，从 MCP 里 spawn 出来会 ModuleNotFoundError: cv2
-if r'D:\llama\pycv' not in sys.path:
-    sys.path.insert(0, r'D:\llama\pycv')
+# cv2 / numpy 装在 pycv；不自己加这条，从 MCP 里 spawn 出来会 ModuleNotFoundError: cv2
+add_syspath('pycv')
 
 import numpy as np
 import cv2

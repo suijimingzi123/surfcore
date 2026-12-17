@@ -20,7 +20,7 @@
 //     chapters:[{ no, name, stage, lineFrom, lineTo, chars }] }] }
 //
 // 用法：
-//   node tools/story-ingest.mjs                       # 默认扫 D:\feiyu\fuzu\qita
+//   node tools/story-ingest.mjs                       # 默认扫 <原始数据目录>
 //   node tools/story-ingest.mjs --src "D:\其他目录" --out "C:\...\index.json"
 //   node tools/story-ingest.mjs --dry                 # 只统计不落盘
 //

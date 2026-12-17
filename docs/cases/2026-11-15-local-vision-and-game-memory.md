@@ -13,7 +13,7 @@
 
 ### 关键坑：Vulkan ICD 没注册
 
-驱动目录里其实有 `nv-vk64.json`（`C:\Windows\System32\DriverStore\FileRepository\nv_dispi.inf_*`），
+驱动目录里其实有 `nv-vk64.json`（`<路径>`），
 但注册表 `HKLM\SOFTWARE\Khronos\Vulkan\Drivers` **不存在** → Vulkan loader 找不到显卡。
 
 补一条注册表（值名 = json 绝对路径，值 = 0）后：
@@ -103,4 +103,4 @@ Vulkan0: NVIDIA GeForce GTX 1050 Ti (4218 MiB, 3586 MiB free)
 
 - 删 `state/token-alert-off` → 弹窗恢复
 - 删 `memory-card-game*` + 还原插件 `memoryCardPromptBlock` 的 4 行 → 游戏卡消失
-- 停 `LocalVLM-守护` 任务、删 `D:\llama` → 本地视觉下线（工具会返回错误，不影响 QQ）
+- 停 `LocalVLM-守护` 任务、删 `<工具根>` → 本地视觉下线（工具会返回错误，不影响 QQ）

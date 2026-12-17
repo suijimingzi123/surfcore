@@ -1,6 +1,9 @@
-﻿import cv2, numpy as np
+import os, sys
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+from _pathcfg import path_of, add_syspath
+import cv2, numpy as np
 
-path = r"C:\Users\Administrator\AppData\Local\Temp\taskui.png"
+path = os.path.join(__import__('tempfile').gettempdir(), 'taskui.png')
 img = cv2.imread(path)
 H, W = img.shape[:2]
 sw = 320

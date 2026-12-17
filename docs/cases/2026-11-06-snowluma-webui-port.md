@@ -12,7 +12,7 @@ SnowLuma 已启动，但还没加载 QQ。下面是从 SnowLuma 检测到的进�
 没检测到可加载的 QQ 进程。先启动 QQ 客户端（不是 SnowLuma 设置页），再点「刷新」……
 ```
 
-但当时：QQ 客户端在跑（7 个 `D:\qqtencent\QQ.exe`），SnowLuma 也在跑（3000/3001 在听）。
+但当时：QQ 客户端在跑（7 个 `<路径>`），SnowLuma 也在跑（3000/3001 在听）。
 
 ## 根因：WebUI 端口读错，回退到写死的 5100
 
@@ -23,8 +23,8 @@ const runtime = JSON.parse(fs.readFileSync(path.join(root, 'app', 'config', 'run
 if (Number(runtime?.webuiPort) > 0) port = Number(runtime.webuiPort);
 ```
 
-- 本机真实配置在 `D:\SnowLuma\config\runtime.json` → `{"webuiPort": 5099, ...}`
-- 代码找的是 `D:\SnowLuma\app\config\runtime.json`（**不存在**）→ 异常被吞 → 回退 5100
+- 本机真实配置在 `<路径>` → `{"webuiPort": 5099, ...}`
+- 代码找的是 `<路径>`（**不存在**）→ 异常被吞 → 回退 5100
 - SnowLuma 实际监听：`3000`（OneBot HTTP）、`3001`（WS）、**`5099`（WebUI）**
 - 插件去探 5100 → 永远失败 → `SNOWLUMA_WEBUI_DOWN`
 - 因为控制台不可用，进程列表必然为空 → 又显示「没检测到可加载的 QQ 进程」
@@ -55,7 +55,7 @@ if (Number(runtime?.webuiPort) > 0) port = Number(runtime.webuiPort);
 真机手动（本机）：
 
 ```text
-D:\SnowLuma\config\runtime.json → webuiPort 5099
+<路径> → webuiPort 5099
 netstat → 127.0.0.1:5099 LISTENING（SnowLuma pid 27864）
 按插件方式启动（node index.mjs，PATH 注入）→ 3000/3001 起来，桥接 20:52:00 已连接并完成任务
 ```
@@ -68,6 +68,6 @@ netstat → 127.0.0.1:5099 LISTENING（SnowLuma pid 27864）
 
 ## 残余
 
-- 本机装着 `D:\SnowLuma\node.exe`，但 `launcher.bat` 里是裸 `node`：**双击 launcher.bat 起不来**
+- 本机装着 `<路径>`，但 `launcher.bat` 里是裸 `node`：**双击 launcher.bat 起不来**
   （PATH 里没有 node）。插件启动时会注入 node 目录，所以「一键启动」路径正常；
   建议反馈 SnowLuma 上游把 launcher 改成 `%~dp0node.exe`。

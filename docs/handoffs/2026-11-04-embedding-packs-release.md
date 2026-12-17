@@ -8,7 +8,7 @@
 ## 1. 先合代码
 
 ```powershell
-cd D:\deepseekwork\surfcore
+cd <路径>
 git checkout dev
 git merge --no-ff feat/vector-memory-impl
 node scripts/release-manifest.mjs
@@ -23,7 +23,7 @@ npm run test:audit
 
 ## 2. 四个 zip（用户上传 GitHub / 云盘）
 
-目录：`D:\deepseekwork\surfcore-embedding-packs\dist\`
+目录：`<路径>`
 
 | 文件 | 大小 | SHA256 |
 | --- | --- | --- |

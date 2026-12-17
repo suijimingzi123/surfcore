@@ -1,3 +1,6 @@
+import os, sys
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+from _pathcfg import path_of, add_syspath
 """
 grid-homography.py — v3：正确保留行/列斜率（不再假设平行），用消失点 + findHomography 解透视。
 
@@ -5,10 +8,9 @@ grid-homography.py — v3：正确保留行/列斜率（不再假设平行），
 行近水平但可微斜，列近竖直且向正上方收敛（消失点在图像上方）。
 """
 import sys, json
-# 2026-12-11：cv2/numpy 装在 D:\llama\pycv；detect-tiles.py 和 deploy-worker.py 都会自己加，
+# 2026-12-11：cv2/numpy 装在 pycv；detect-tiles.py 和 deploy-worker.py 都会自己加，
 # 这个脚本当初漏了 → import cv2 直接失败，等于从没跑通过。
-if r'D:\llama\pycv' not in sys.path:
-    sys.path.insert(0, r'D:\llama\pycv')
+add_syspath('pycv')
 import numpy as np
 import cv2
 

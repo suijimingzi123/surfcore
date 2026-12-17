@@ -20,7 +20,7 @@ GREEN = (74, 222, 128)
 ORANGE = (251, 146, 60)
 
 slides = [
-    ("SurfCore 1.0", ["给角色一套像人脑一样的记忆", "", "MIT  ·  本地运行  ·  开源"], 7),
+    ("SurfCore 1.0.1", ["给角色一套像人脑一样的记忆", "", "MIT  ·  本地运行  ·  开源"], 7),
     ("功能 · 记忆分五区", [
         "工作记忆 wm   刚刚发生的事，容量小、掉得快",
         "情景记忆 em   经历和对话，按遗忘曲线衰减",
@@ -55,7 +55,7 @@ slides = [
     ], 9),
     ("书架 · 长期记忆的另一半", [
         "记忆卡记摘要，书架存全文（按书名 / 章节）",
-        "现在：7 本、1188 章、58.2 MB",
+        "现在：5 本、1193 章、58.3 MB",
         "按书名+章节读：毫秒级",
         "关键词检索：有索引 30~50ms；没索引自动退回扫描（慢但能用）",
     ], 10),
@@ -108,7 +108,7 @@ slides = [
         "",
         "MIT 协议，随便改，保留版权声明",
     ], 8),
-    ("SurfCore 1.0", ["谢谢观看"], 5),
+    ("SurfCore 1.0.1", ["谢谢观看"], 5),
 ]
 
 
@@ -158,7 +158,7 @@ for idx, (title, lines, secs) in enumerate(slides):
 
     # 页码
     fp = font(FONT, 24)
-    d.text((60, H - 70), "SurfCore 1.0", font=fp, fill=GRAY)
+    d.text((60, H - 70), "SurfCore 1.0.1", font=fp, fill=GRAY)
     pg = f"{idx + 1}/{len(slides)}"
     d.text((W - 60 - d.textlength(pg, font=fp), H - 70), pg, font=fp, fill=GRAY)
 

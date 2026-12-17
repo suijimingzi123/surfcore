@@ -1961,7 +1961,7 @@ F("toolsPath", "bili.mjs 路径", "留空 = 用合体插件自带的 tools/", "t
       const [snowAccountData, setSnowAccountData] = useState(null);
       const [snowAccountErr, setSnowAccountErr] = useState(null);
       const [snowAccountBusy, setSnowAccountBusy] = useState("");
-      const [snowWebuiPass, setSnowWebuiPass] = useState("");
+      const [snowWebuiPw, setSnowWebuiPass] = useState("");
       const [launchResult, setLaunchResult] = useState(null);
       const [launchErr, setLaunchErr] = useState(null);
       // ── 组件更新（2026-10-26）──────────────────────────────────────────
@@ -2160,7 +2160,7 @@ F("toolsPath", "bili.mjs 路径", "留空 = 用合体插件自带的 tools/", "t
           await reload();
         } catch (e) { toast(`✗ ${e.message}`); } finally { setBusy(""); }
       };
-      const loadSnowAccounts = async (password = snowWebuiPass) => {
+      const loadSnowAccounts = async (password = snowWebuiPw) => {
         setSnowAccountBusy("read");
         try {
           const r = await api("/snowluma/accounts", { method: "POST", body: { password } });
@@ -2178,7 +2178,7 @@ F("toolsPath", "bili.mjs 路径", "留空 = 用合体插件自带的 tools/", "t
       const loadSnowAccount = async (pid) => {
         setSnowAccountBusy(`load:${pid}`);
         try {
-          const r = await api("/snowluma/load", { method: "POST", body: { pid, password: snowWebuiPass } });
+          const r = await api("/snowluma/load", { method: "POST", body: { pid, password: snowWebuiPw } });
           if (r.ok === false) {
             setSnowAccountErr({ code: r.code, message: r.error || "加载 QQ 失败", hint: r.hint });
             toast(`✗ ${r.error || "加载 QQ 失败"}${r.hint ? `；${r.hint}` : ""}`);
@@ -2269,8 +2269,8 @@ F("toolsPath", "bili.mjs 路径", "留空 = 用合体插件自带的 tools/", "t
               accounts.length ? h("div", { className: "qbw-hint", style: { marginTop: "8px" } },
                 `已连接账号：${accounts.map((a) => `${a.nickname || a.uin}（${a.uin}）`).join(" · ")}`) : null,
               needPass ? h("div", { style: { marginTop: "10px", display: "flex", gap: "8px", alignItems: "center", flexWrap: "wrap" } },
-                h("input", { type: "password", className: "qbw-input", value: snowWebuiPass, placeholder: "SnowLuma WebUI 访问密码", onChange: (e) => setSnowWebuiPass(e.target.value) }),
-                h(Btn, { kind: "qbw-btn2", disabled: !!snowAccountBusy || !snowWebuiPass.trim(), onClick: () => loadSnowAccounts(snowWebuiPass) }, "用这个密码读取")) : null,
+                h("input", { type: "password", className: "qbw-input", value: snowWebuiPw, placeholder: "SnowLuma WebUI 访问密码", onChange: (e) => setSnowWebuiPass(e.target.value) }),
+                h(Btn, { kind: "qbw-btn2", disabled: !!snowAccountBusy || !snowWebuiPw.trim(), onClick: () => loadSnowAccounts(snowWebuiPw) }, "用这个密码读取")) : null,
               h("div", { className: "qbw-actions", style: { marginTop: "10px" } },
                 h(Btn, { kind: "qbw-btn2", disabled: !!snowAccountBusy, onClick: () => loadSnowAccounts() }, snowAccountBusy === "read" ? "刷新中…" : "刷新"),
                 h(Btn, { kind: "qbw-btn2", onClick: () => setSnowAccountOpen(false), disabled: !!snowAccountBusy }, "关闭")),
@@ -2581,7 +2581,7 @@ F("toolsPath", "bili.mjs 路径", "留空 = 用合体插件自带的 tools/", "t
                 h(Browse, { mode: "dir", title: "选择 SnowLuma2 解压出来的根目录（里面有 app）", onPick: (picked) => detectSnowLuma(picked) }),
                 h(Btn, { kind: "qbw-btn2", onClick: () => act("start-snowluma"), disabled: !!busy }, "只打开 SnowLuma"),
                 h(Btn, { kind: "qbw-btn3", onClick: () => act("stop-snowluma"), disabled: !!busy }, "关闭 SnowLuma")),
-              h("div", { className: "qbw-hint" }, "检测只会在常见位置里猜。装在别处（例如 D:\软件\SnowLuma2）就点「手动选择已安装的 SnowLuma」，选 SnowLuma.exe 或 app\launcher.bat（也可以直接选解压根目录）。"),
+              h("div", { className: "qbw-hint" }, "检测只会在常见位置里猜。装在别处（例如 C:\Program Files\SnowLuma2）就点「手动选择已安装的 SnowLuma」，选 SnowLuma.exe 或 app\launcher.bat（也可以直接选解压根目录）。"),
               h("div", { className: "qbw-hint" }, "「手动选择」只是告诉插件你装好的 SnowLuma 在哪：不下载、不安装、不移动、不删除任何文件。"),
               h("div", { className: "qbw-hint" }, "SurfCore 只负责检测、打开和查看连接状态；SnowLuma2 本体按 EULA 不随插件分发，安装与扫码仍需你完成。")),
             h("div", { className: "qbw-card" },
@@ -6994,7 +6994,7 @@ F("socialV2.voice.ffmpegPath", "ffmpeg 路径", "留空走 PATH", "text", { wide
             h(Browse, { mode: "dir", title: "选择桌宠安装目录", onPick: (v) => setForm((f) => ({ ...f, appDir: v })) })),
           h("div", { className: "qbw-hint", style: { marginTop: "4px" } }, "沙箱 / 只读用户目录的环境里，把安装目录指到可写位置（例如工作区内）。"),
           h("div", { className: "qbw-hint", style: { marginTop: "4px" } },
-            "Windows 请填**带盘符**的完整路径（例如 D:\dshwork\pet）；只写 /dshwork/pet 会被装到当前盘。"),
+            "Windows 请填**带盘符**的完整路径（例如 C:\dshwork\pet）；只写 /dshwork/pet 会被装到当前盘。"),
           h("div", { className: "qbw-hint", style: { marginTop: "6px" } },
             `官方最新包：${st?.defaults?.zipUrl || "https://github.com/Mieksido/surfpet/releases/latest/download/pet-pack.zip"}`),
           h("div", { className: "qbw-actions" },

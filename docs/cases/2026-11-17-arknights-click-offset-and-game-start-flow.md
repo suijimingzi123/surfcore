@@ -32,8 +32,8 @@ OCR 自然全是乱码 —— 那 21 次全是白烧。
 
 | 文件 | 谁在用 | 影响 |
 | --- | --- | --- |
-| `D:\llama\tools\screenshot.exe` | `screen-ocr` `screen-vision` `game-*` `drag-place` `grounding`（8 处） | 全部截图坐标修正 33px；被遮挡时可拍；截不到会**明确报错**而不是返回乱码 |
-| `D:\llama\tools\focus.exe`（新） | `win-focus.js` | 点之前把游戏拿到前台 |
+| `<工具目录>\screenshot.exe` | `screen-ocr` `screen-vision` `game-*` `drag-place` `grounding`（8 处） | 全部截图坐标修正 33px；被遮挡时可拍；截不到会**明确报错**而不是返回乱码 |
+| `<工具目录>\focus.exe`（新） | `win-focus.js` | 点之前把游戏拿到前台 |
 | `src/win-focus.js`（新） | `mcp-snowluma-safe` `game-ui` `game-find` `game-flow` | 点落在游戏窗口内才抢焦点 |
 | `src/game-flow.js`（新） | `game_start` 工具 | 开游戏变成一次调用 |
 | `scripts/flow-probe.py`（新） | `game-flow` | 纯图像判界面（零模型） |
@@ -60,7 +60,7 @@ OCR 自然全是乱码 —— 那 21 次全是白烧。
 
 ```
 # 1) 遮挡下抓图（游戏在 DSH 后面）
-D:\llama\tools\screenshot.exe "明日方舟" %TEMP%\x.jpg 0 90
+<工具目录>\screenshot.exe "明日方舟" %TEMP%\x.jpg 0 90
 → OK … 290 43 720 480 720 480 mode=pw   # mode=pw 表示走 PrintWindow
 
 # 2) 登录界面点「开始唤醒」
@@ -78,7 +78,7 @@ node … gameStart({timeoutMs:180000})
 
 ## 6. 回滚
 
-- `screenshot.exe` 备份：`D:\llama\tools\screenshot.exe.bak-2026-11-17`（源文件 `ScreenShot.cs.bak-2026-11-17`）
+- `screenshot.exe` 备份：`<工具目录>\screenshot.exe.bak-2026-11-17`（源文件 `ScreenShot.cs.bak-2026-11-17`）
 - `focus.exe` 是新增，删掉即可（调用方 `win-focus.js` 有 try/catch，失败只跳过抢焦点）
 - `src/game-flow.js`、`win-focus.js`、`flow-probe.py` 都是新增，`mcp-snowluma-safe.js` 里
   删掉 `game_start` 注册与两处 `focusIfInside` 即回到旧行为
@@ -219,8 +219,8 @@ calibrate() → 1512x832 量到 6/8 个（终端、采购中心被活动横幅�
 批次：2026-11-17 方舟点击偏移与开游戏流水线
 类型：bug 修复 + 新工具（dev 集货，未发版）
 改动：
-  - D:\llama\tools\ScreenShot.cs / screenshot.exe：PrintWindow 抓客户区（修 33px 偏移 + 被挡可拍）
-  - D:\llama\tools\Focus.cs / focus.exe：新增，抢前台
+  - <工具目录>\ScreenShot.cs / screenshot.exe：PrintWindow 抓客户区（修 33px 偏移 + 被挡可拍）
+  - <工具目录>\Focus.cs / focus.exe：新增，抢前台
   - src/win-focus.js、src/game-flow.js、scripts/flow-probe.py、assets/game/lobby-nav.png：新增
   - src/mcp-snowluma-safe.js：注册 game_start；mouse_control/click_text 点前抢焦点；screen_ocr/click_text 质量提示
   - src/game-ui.js、src/game-find.js：点前抢焦点

@@ -98,7 +98,7 @@ state/embedding-packs/
 - `GET /dsh-surfcore/api/embedding-packs`：列表 + runtime/model/cloud + 服务状态 + 云端配置（key 只回掩码）；
 - `GET /dsh-surfcore/api/embedding-packs?job=<id>`：安装任务进度（bytes/total/phase）；
 - `POST`：
-  - `{"action":"install","path":"D:\\packs\\x.zip"}` 或 `{"action":"install","url":"https://…/x.zip","overwrite":false}` → 返回 jobId；
+  - `{"action":"install","path":"<路径>"}` 或 `{"action":"install","url":"https://…/x.zip","overwrite":false}` → 返回 jobId；
   - `{"action":"select","id":"bge-small-zh-v1.5"}`；
   - `{"action":"remove","id":"…"}`；
   - `{"action":"start"}` / `{"action":"stop"}` / `{"action":"test"}`；
@@ -170,7 +170,7 @@ modelSpace qwen3.7-text-embedding-flash@cloud-v1
 
 ## 8. 当前实现状态
 
-已完成（本机验收，外部目录 `D:\deepseekwork\surfcore-embedding-packs`）：
+已完成（本机验收，外部目录 `<路径>`）：
 
 - `src/embedding-packs.js`：manifest 校验、SHA256/大小校验、目录安装、quarantine 卸载、坏包可见；
 - 插件 `plugins/surfcore/lib/embedding-packs.js`：下载/解压、安装任务进度、选择、启动/停止、测试、云端配置；

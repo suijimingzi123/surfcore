@@ -5,13 +5,15 @@
 #
 # 用法（在 DSH 里调用时）：
 #   Invoke-CimMethod -ClassName Win32_Process -MethodName Create -Arguments @{
-#     CommandLine = 'powershell -NoLogo -NoProfile -WindowStyle Hidden -ExecutionPolicy Bypass -File "D:\...\scripts\do-restart.ps1" -DelaySeconds 60'
+#     CommandLine = 'powershell ... -File "<repo>\scripts\do-restart.ps1" -DelaySeconds 60'
 #   }
 param(
   [int]$DelaySeconds = 60,
-  [string]$Exe = 'D:\feiyu\DeepSeek Harness.exe',
+  [string]$Exe = '',
   [string]$Log = (Join-Path $PSScriptRoot '..\state\restart.log')
 )
+
+if (-not $Exe) { $lp = Join-Path (Split-Path -Parent $PSScriptRoot) 'local-paths.json'; if (Test-Path $lp) { $Exe = (Get-Content $lp -Raw -Encoding UTF8 | ConvertFrom-Json).dsh_exe } elseif ($env:SURFCORE_DSH_EXE) { $Exe = $env:SURFCORE_DSH_EXE } else { $Exe = 'DeepSeek Harness.exe' } }
 
 function Write-Log([string]$msg) {
   $line = "$(Get-Date -Format 'yyyy-MM-dd HH:mm:ss') $msg"

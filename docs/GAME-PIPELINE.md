@@ -14,7 +14,7 @@
 
 ### ① 截图
 
-- **`D:\llama\tools\screenshot.exe`**（C#，`ScreenShot.cs`）：PrintWindow 画整窗 → 裁到客户区。
+- **`<工具目录>\screenshot.exe`**（C#，`ScreenShot.cs`）：PrintWindow 画整窗 → 裁到客户区。
   修掉了「含标题栏导致点击下偏 33px」和「窗口被挡时截到遮挡物」两个 bug。
 - 抓不到会 `exit 3` + `OBSCURED`，**不允许再返回乱码**。
 - 另有一套 PowerShell 的 `capture()`（`screen-vision.js` + `crop.ps1`），只给 `screen_look` / `drag-place` / `grounding` 用。
@@ -24,7 +24,7 @@
 
 | 引擎 | 位置 | 状态 |
 | --- | --- | --- |
-| **RapidOCR** | `scripts/ocr-rapid.py`（装到 `D:\llama\pyocr`） | **主力**：大厅 8/8 按钮，conf 0.90~1.00；9~12s/张 |
+| **RapidOCR** | `scripts/ocr-rapid.py`（装到 `<pyocr目录>`） | **主力**：大厅 8/8 按钮，conf 0.90~1.00；9~12s/张 |
 | Tesseract | `src/screen-ocr.js` 内嵌 | **兜底**：2~5s，但花纹字（编队/干员）认不出 |
 
 **规矩**：要准 → RapidOCR；要快且只是"有没有字" → Tesseract。

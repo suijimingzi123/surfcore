@@ -17,7 +17,7 @@
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
-import { snapshotCard, rollbackCard, budgetReport, normalizeSwitches, selfCheck, scaleForTier } from '../memory-core/knife-v2.js';
+import { snapshotCard, rollbackCard, budgetReport, normalizeSwitches, selfCheck, scaleForTier, planSlim } from '../memory-core/knife-v2.js';
 
 const REPO = path.resolve(path.dirname(new URL(import.meta.url).pathname.replace(/^\/([A-Za-z]:)/, '$1')), '..');
 const CARD = process.env.NIGHT_KNIFE_CARD
@@ -98,6 +98,31 @@ if (command === 'rollback') {
   process.exit(0);
 }
 
+if (command === 'slim') {
+  const apply = process.argv.includes('--apply');
+  const days = Number(process.argv.find((a) => /^--days=/.test(a))?.split('=')[1] || 30);
+  const card = readCard();
+  const plan = planSlim(card, { days, now: Date.now() });
+  console.log('精简计划（只看 >' + days + ' 天、低重要性、非保护类）：');
+  console.log('  将移出卡: ' + plan.count + ' 条，卡内剩余: ' + plan.remaining);
+  for (const r of plan.drop.slice(0, 10)) console.log('    - ' + String(r.id).slice(0, 18) + '  ' + String(r.text || '').slice(0, 40));
+  if (!apply) {
+    console.log('  （dry-run：没写任何东西；加 --apply 才执行）');
+    process.exit(0);
+  }
+  // 写前快照
+  const snap = snapshotCard(card, { label: 'before-slim' });
+  fs.mkdirSync(BACKUP_DIR, { recursive: true });
+  fs.writeFileSync(path.join(BACKUP_DIR, 'snapshot-auto-before-slim-' + Date.now() + '.json'), JSON.stringify(snap, null, 1), 'utf8');
+  // 原文进全量档案（只增）
+  const fullFile = path.join(path.dirname(CARD), 'memory-card-full.jsonl');
+  const lines = plan.drop.map((r) => JSON.stringify({ archivedAt: new Date().toISOString(), reason: 'slim', record: r })).join('\n') + (plan.drop.length ? '\n' : '');
+  if (lines) fs.appendFileSync(fullFile, lines, 'utf8');
+  card.records = plan.keep;
+  writeCard(card);
+  console.log('  ✅ 已移出 ' + plan.count + ' 条（原文已追加到 memory-card-full.jsonl，快照在 state/knife-backups）');
+  process.exit(0);
+}
 if (command === 'switches') {
   let cfg = {};
   try { cfg = JSON.parse(fs.readFileSync(cfgPath, 'utf8').replace(/^\uFEFF/, '')); } catch {}

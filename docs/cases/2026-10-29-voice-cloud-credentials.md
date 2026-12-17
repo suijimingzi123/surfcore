@@ -9,7 +9,7 @@
   1. dev 仓库全历史：`git log --all -S "0f74ZU"` → 0 命中；`git grep "0f74ZU" $(git rev-list --all)` → 0 命中；
   2. 公开镜像 `surfvoicecloud` / `surfvoicelocal` / `surfcore`：worktree 与全历史 `-S` 搜索 AccessKey → 0 命中；
   3. GitHub Releases（三个仓库）资产清单 → 只有 models 压缩包，没有代码包；
-  4. 真正带 AccessKey 的文件只有本机 `D:\deepseekwork\voice\packages\{voice-cloud,voice-local}\config.toml`
+  4. 真正带 AccessKey 的文件只有本机 `<路径>`
      —— 不在任何 git 仓库里（这两个目录没有 `.git`）；
   5. 但公开的 `surfvoicecloud/config.example.toml:23` 与 `surfvoicelocal/config.example.toml:27`
      里写着**真实 AppID**，而安装流程会把它复制成用户的 `config.toml`。
@@ -26,7 +26,7 @@
 | --- | --- |
 | 系统 / DSH 版本 | Windows / DSH 0.2.1-rc.2 |
 | SurfCore 版本 | 0.6.22（本次改动未发版） |
-| 安装方式 | git 工作区 `D:\deepseekwork\surfcore`（无 remote） |
+| 安装方式 | git 工作区 `<路径>`（无 remote） |
 | 其它 | 火山「豆包声音复刻 2.0」凭据只存在于本机语音包源目录 |
 
 ## 根因

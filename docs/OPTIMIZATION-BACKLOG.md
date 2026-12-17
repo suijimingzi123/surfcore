@@ -19,7 +19,7 @@
 
 | 项 | 值 |
 | --- | --- |
-| 工作树 | `D:\deepseekwork\surfcore-optimize` |
+| 工作树 | `<路径>` |
 | 分支 | `feat/optimize` |
 | 基线 | `dev @ 9db668a`（已产出 `docs/cases/2026-11-03-optimization-baseline.md`） |
 | 合并方式 | 每批完成后发协调会话，`git merge --no-ff` 进 `dev` |
@@ -80,4 +80,4 @@
 ## 7. 和“五队列”方案的关系
 
 原五队列/四工作树已取消（2026-11-03），原因：并行分支在 `client.js`/`index.js`/`test-audit.mjs`/manifest 上冲突成本高于收益。
-历史方案存档在仓库外 `D:\deepseekwork\voice\2026-11-03-optimization-queues-cancelled.md`，不要再按那个开工。
+历史方案存档在仓库外 `<路径>`，不要再按那个开工。

@@ -1,4 +1,7 @@
 #!/usr/bin/env python
+import os, sys
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+from _pathcfg import path_of, add_syspath
 # -*- coding: utf-8 -*-
 """ocr-rapid.py —— 用 RapidOCR 读游戏界面上的字，连框一起给出来。
 
@@ -15,7 +18,7 @@
 import json
 import sys
 
-sys.path.insert(0, r"D:\llama\pyocr")
+add_syspath('pyocr')
 
 from PIL import Image  # noqa: E402
 from rapidocr_onnxruntime import RapidOCR  # noqa: E402

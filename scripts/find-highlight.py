@@ -1,4 +1,7 @@
 #!/usr/bin/env python
+import os, sys
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+from _pathcfg import path_of, add_syspath
 # -*- coding: utf-8 -*-
 """find-highlight.py —— 找「教学高光」的两种形态（2026-11-21）。
 
@@ -21,7 +24,7 @@
 import json
 import sys
 
-sys.path.insert(0, r'D:\llama\pycv')
+add_syspath('pycv')
 
 import numpy as np
 import cv2

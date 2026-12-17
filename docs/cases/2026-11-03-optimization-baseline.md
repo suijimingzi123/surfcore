@@ -1,7 +1,7 @@
 # 2026-11-03 优化基线（第一张表）
 
 > 目的：**先量，再改**。这张表是后续每个优化的“改前”参照；本文不包含任何优化结论。
-> 工作树：`D:\deepseekwork\surfcore-optimize`，分支 `feat/optimize`，基线提交 `9db668a`（dev，2026-11-03），版本 `0.8.8`。
+> 工作树：`<路径>`，分支 `feat/optimize`，基线提交 `9db668a`（dev，2026-11-03），版本 `0.8.8`。
 
 ## 环境
 
@@ -10,7 +10,7 @@
 | 系统 | Windows（PowerShell 7） |
 | Node | v24.19.0 |
 | 仓库 | git 工作树，738 个跟踪文件；安装清单 681 条 |
-| 运行态 `state/` | 只读统计主工作区 `D:\deepseekwork\surfcore\state`（正在运行的实例） |
+| 运行态 `state/` | 只读统计主工作区 `<路径>`（正在运行的实例） |
 | 网络 | 工作树未配置 git remote，且没有 `GH_TOKEN`；发布类指标只做静态口径，不实际发版 |
 
 ## 基线表
@@ -37,7 +37,7 @@
 ## 复测命令
 
 ```powershell
-cd D:\deepseekwork\surfcore-optimize
+cd <路径>
 
 # 1) audit（串行，约 76s）
 Measure-Command { node scripts/test-audit.mjs }

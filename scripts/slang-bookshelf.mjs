@@ -10,7 +10,7 @@
  * 为什么：注入只需要"词+大致意思+使用场景"，全文放书架按需查，省 token。
  * 零 token、纯本地；可重复跑（覆盖写）。
  *
- * 用法：node scripts/slang-bookshelf.mjs [--out "D:\大肥鱼记忆\黑话"] [--dry]
+ * 用法：node scripts/slang-bookshelf.mjs [--out "<记忆根>\黑话"] [--dry]
  */
 import fs from 'node:fs';
 import path from 'node:path';

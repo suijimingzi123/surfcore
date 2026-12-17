@@ -1,6 +1,9 @@
+import os, sys
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+from _pathcfg import path_of, add_syspath
 import json, sys, base64, urllib.request
 
-CFG = r"D:\dafeiyu-code\default-workspace\surfcore-main\config.json"
+CFG = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), 'config.json')
 cfg = json.load(open(CFG, encoding="utf-8"))
 v = cfg.get("vision") or {}
 assert v.get("apiKey"), "no vision apiKey"

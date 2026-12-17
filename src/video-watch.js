@@ -11,7 +11,7 @@
 // 成本：glm-4v-flash 免费；瓶颈是**频率**（免费档约 1~2 QPS），所以默认串行 + 间隔 250ms。
 //
 // 依赖：
-//   · ffmpeg：D:\llama\tools\ffmpeg.exe（可用 DS_FFMPEG 覆盖）
+//   · ffmpeg：ffmpeg.exe（可用 DS_FFMPEG 覆盖）
 //   · yt-dlp：python -m yt_dlp（只在下 URL 时用；可用 DSH_PYTHON 覆盖解释器）
 import { spawn } from 'node:child_process';
 import fs from 'node:fs';

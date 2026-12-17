@@ -153,3 +153,12 @@ assert.ok(pet.includes("personaMode: split ? 'tone' : 'full'") && pet.includes("
 }
 
 console.log('✅ 人格卡分层通过');
+
+const _schedSrc = fs.readFileSync(path.join(path.dirname(new URL(import.meta.url).pathname.replace(/^\/([A-Za-z]:)/, '')), '..', 'plugins', 'surfcore', 'lib', 'scheduler.js'), 'utf8');
+assert.ok(/import \{[^}]*composePersonaLayers[^}]*\} from '.*persona-layers\.js'/.test(_schedSrc), 'scheduler 用了 composePersonaLayers 就必须 import');
+// 2026-12-15：同类事故第四次——凡是 scheduler 用到的 persona 函数，必须在文件里 import。
+for (const fn of ['activePlatformStateDir', 'readPersonaLayerText', 'composePersonaLayers', 'buildPersonaIdentity', 'personaNameFromCard']) {
+  if (_schedSrc.includes(fn + '(')) {
+    assert.ok(new RegExp('import\\s*\\{[^}]*' + fn + '[^}]*\\}').test(_schedSrc), 'scheduler 用了 ' + fn + ' 就必须 import');
+  }
+}
