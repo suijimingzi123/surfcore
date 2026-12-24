@@ -50,7 +50,7 @@ for (const c of charDirs()) {
 }
 
 // 2) 当天日记（如果有）
-copyIf(path.join('D:/大肥鱼记忆/日记', `${date}.md`), `日记-${date}.md`);
+copyIf(path.join(MEMORY_DIR, '日记', `${date}.md`), `日记-${date}.md`);
 
 // 3) 游戏原始笔记
 copyIf(path.join(REPO, 'state', 'game-notes.jsonl'), 'game-notes.jsonl');

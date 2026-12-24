@@ -4,7 +4,7 @@
 // 只会让每条 QQ 消息都 401/超时——表现为「QQ 有消息、DSH 毫无反应」，是最难自查的一类。
 import assert from 'node:assert/strict';
 import http from 'node:http';
-import { isLoopbackBaseUrl, looksLikeDsh, probeDshBaseUrl } from '../src/dsh-port.js';
+import { isLoopbackBaseUrl, looksLikeDsh, probeDshBaseUrl, parseProcNetTcp } from '../src/dsh-port.js';
 
 /** 起一个可控的小服务器，返回 { port, close }。 */
 async function serve(handler) {
@@ -63,5 +63,20 @@ assert.equal(isLoopbackBaseUrl('http://[::1]:3080'), true);
 assert.equal(isLoopbackBaseUrl('https://dsh.example.com'), false);
 assert.equal(isLoopbackBaseUrl('http://192.168.1.20:3080'), false);
 assert.equal(isLoopbackBaseUrl(''), false);
+
+// 6) Linux /proc/net/tcp 解析：只取 LISTEN 的回环/通配地址（跨系统端口探测的纯逻辑）
+const sample = [
+  '  sl  local_address rem_address   st tx_queue rx_queue tr tm->when retrnsmt   uid  timeout inode',
+  '   0: 0100007F:0BB8 00000000:0000 0A 00000000:00000000 00:00000000 00000000     0        0 12345 1',
+  '   1: 0100007F:0BB9 00000000:0000 0A 00000000:00000000 00:00000000 00000000     0        0 12346 1',
+  '   2: 0100007F:0BBA 0100007F:1234 01 00000000:00000000 00:00000000 00000000     0        0 12347 1',
+  '   3: 08080808:0BBB 00000000:0000 0A 00000000:00000000 00:00000000 00000000     0        0 12348 1',
+  '   4: 00000000000000000000000001000000:1F90 00000000000000000000000000000000:0000 0A 00000000:00000000 00:00000000 00000000 0 0 12349 1',
+].join('\n');
+const parsed = parseProcNetTcp(sample);
+assert.deepEqual(parsed.map((x) => x.port), [3000, 3001, 8080]);
+assert.equal(parsed[0].inode, '12345');
+assert.equal(parsed[2].inode, '12349');
+assert.deepEqual(parseProcNetTcp(''), []);
 
 console.log('dsh-port tests OK');

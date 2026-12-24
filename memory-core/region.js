@@ -24,6 +24,13 @@ export const REGIONS = {
   sm: { id: 'sm', label: '语义记忆', decay: 'none', quotaChars: 130, priority: 1 },
   pm: { id: 'pm', label: '程序性记忆', decay: 'none', quotaChars: 90, priority: 2 },
   so: { id: 'so', label: '社交记忆', decay: 'relation', quotaChars: 140, priority: 2 },
+  // ── 预留新区间（2026-12-17 主人：先建框架、打标签，慢慢补）──────────
+  // enabled:false / inject:false：暂不参与注入/衰减，只做标签与存放；做好设计后再开。
+  prospective: { id: 'prospective', label: '前瞻记忆', decay: 'scheduled', quotaChars: 0, priority: 2, enabled: false, inject: false, tags: ['承诺', '待办', '到期'] },
+  lessons: { id: 'lessons', label: '教训记忆', decay: 'slow', quotaChars: 0, priority: 2, enabled: true, inject: false, tags: ['失败', '踩坑', '修复'] },
+  metamemory: { id: 'metamemory', label: '元记忆', decay: 'none', quotaChars: 0, priority: 2, enabled: true, inject: false, tags: ['来源', '置信度', '否证'] },
+  affect: { id: 'affect', label: '心境', decay: 'fast', quotaChars: 0, priority: 1, enabled: true, inject: false, tags: ['情绪', '饱足'] },
+  autobio: { id: 'autobio', label: '自传体', decay: 'none', quotaChars: 0, priority: 1, enabled: true, inject: false, tags: ['里程碑', '初识'] },
 };
 
 /** 极窄硬句式（B 方案）：只有这些 + 手动标注才进语义区，别的宁可进情景（会衰减）。
@@ -56,6 +63,11 @@ export function inferRegion(record) {
 }
 
 /** 该区的衰减配置（给 strength/knife 用）。 */
+export function regionEnabled(id) { return REGIONS[id]?.enabled !== false; }
+
+/** 预留新区间 id 列表（框架期，慢补）。 */
+export const NEW_REGION_IDS = ['prospective', 'lessons', 'metamemory', 'affect', 'autobio'];
+
 export function regionDecay(region) {
   const r = REGIONS[region] ?? REGIONS.em;
   return r.decay;

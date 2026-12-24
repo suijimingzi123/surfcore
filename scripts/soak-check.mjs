@@ -15,13 +15,14 @@
  *   node scripts/soak-check.mjs --simulate      # 模拟 30/90/365 天
  */
 import fs from 'node:fs';
+import { characterMemoryFiles } from '../src/platform/character-store.js';
 import os from 'node:os';
 import path from 'node:path';
 
 const REPO = path.resolve(path.dirname(new URL(import.meta.url).pathname.replace(/^\/([A-Za-z]:)/, '$1')), '..');
 const STATE = path.join(REPO, 'state');
 const BASE = path.join(STATE, 'soak-baseline.json');
-const MEM = path.join(os.homedir(), '.dsh', 'surfcore', 'characters', 'char-mvtlbkwp', 'memory');
+const MEM = characterMemoryFiles().dir;
 const argv = process.argv.slice(2);
 
 const sizeOf = (p) => { try { return fs.statSync(p).size; } catch { return 0; } };

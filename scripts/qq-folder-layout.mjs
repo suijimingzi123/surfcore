@@ -18,10 +18,11 @@
  *   node scripts/qq-folder-layout.mjs --dry      # 只看不写
  */
 import fs from 'node:fs';
+import os from 'node:os';
 import path from 'node:path';
 
 const DRY = process.argv.includes('--dry');
-const ROOT = 'D:\\大肥鱼记忆';
+const ROOT = process.env.SURFCORE_MEMORY_ROOT || (fs.existsSync('D:\\大肥鱼记忆') ? 'D:\\大肥鱼记忆' : path.join(os.homedir(), '大肥鱼记忆'));
 const QQ = path.join(ROOT, 'QQ');
 const RAW_DIR = path.join(QQ, '_原文');
 const OLD = path.join(QQ, '_旧版');

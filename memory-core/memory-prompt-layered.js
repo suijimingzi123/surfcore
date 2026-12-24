@@ -1,5 +1,8 @@
 // SPDX-License-Identifier: MIT
-import { withRegion } from './region.js';
+import { withRegion, REGIONS } from './region.js';
+import { dueProspective, matchEventProspective } from './prospective.js';
+import { matchLessons } from './lessons.js';
+import { currentMood } from './affect.js';
 // Copyright (c) 2026 Derpyu520 and qq-bridge / QSH contributors
 // Part of the surfcore project.
 ﻿/**
@@ -138,6 +141,8 @@ export function renderLayeredPrompt(card, options = {}) {
       if (r.layer === 'skill') return false;
       // 2026-12-16：休眠标记终于被读到——休眠的不进注入（原文仍在卡里，检索还能查）
       if (r.dormant === true) return false;
+      if (r.refuted === true) return false;
+      if (REGIONS[r.region] && REGIONS[r.region].inject === false) return false;
       // 2026-12-14：语义/程序性区不进"最近"（事实走长期块，技能走索引）
       if (r.region === 'sm' || r.region === 'pm') return false;
       // 太短的是「没有啊」「好」这类复读，放进去只占预算没有信息量
@@ -197,7 +202,7 @@ export function renderLayeredPrompt(card, options = {}) {
     return Number.isFinite(t) ? t : 0;
   };
   const longFacts = records
-    .filter((r) => (r.region === 'sm' || r.manual === true) && r.dormant !== true && r.layer !== 'skill' && r.region !== 'pm' && String(r.text ?? '').trim().length <= 48
+    .filter((r) => (r.region === 'sm' || r.manual === true) && r.dormant !== true && r.refuted !== true && !(REGIONS[r.region] && REGIONS[r.region].inject === false) && r.layer !== 'skill' && r.region !== 'pm' && String(r.text ?? '').trim().length <= 48
       && !/\[图片\]|\[表情\]|\[CQ:|^@/.test(String(r.text ?? '')))
     .slice()
     .sort((a, b) => (Number(b.importance) || 0) - (Number(a.importance) || 0) || seenAt(b) - seenAt(a))
@@ -208,11 +213,28 @@ export function renderLayeredPrompt(card, options = {}) {
     ? '## 长期记住的事\n' + longFacts.map((r) => '- ' + clip(String(r.text ?? ''), 42)).join('\n')
     : '';
 
-  let parts = [indexLine, hitBlock, recentBlock, factBlock].filter(Boolean);
+  // 2026-12-18：前瞻记忆触发块（只出现到期/线索命中的 pending 承诺；没命中不占字）
+  const proDue = dueProspective(records, now);
+  const proEvt = matchEventProspective(records, options.context);
+  const proItems = [...proDue, ...proEvt].filter((r, i, arr) => arr.indexOf(r) === i).slice(0, 2);
+  // 2026-12-19：教训记忆块（场景/线索命中才出现，最多 2 条）
+  const lessonItems = matchLessons(records, { scene, context: options.context });
+  const lessonsBlock = lessonItems.length ? '## 踩过的坑（教训）\n' + lessonItems.map((r) => '- 当时：' + clip(String(r.cause ?? r.text ?? ''), 34) + ' → 下次：' + clip(String(r.fix ?? ''), 34)).join('\n') : '';
+  const prospectiveIds = proItems.map((r) => r?.id).filter(Boolean).map(String);
+  const prospectiveBlock = proItems.length ? '## 之前答应过/要记得的\n' + proItems.map((r) => '- ' + clip(String(r.text ?? ''), 60)).join('\n') : '';
+
+  // 2026-12-19：心境（最近 6h 内的 affect 记录）——只作状态提示
+  const moodRec = currentMood(records, { now });
+  const moodBlock = moodRec ? '## 此刻心情\n- ' + clip(String(moodRec.mood ?? ''), 20) : '';
+  // 2026-12-19：接收箱的“锁屏预览”（只列最近未读 3 条，点开/回复用 qq_attention）
+  const attItems = Array.isArray(options.attentionItems) ? options.attentionItems.slice(0, 3) : [];
+  const attentionBlock = attItems.length ? '## 接收箱（未读提示；用法：qq_attention list / digest 看；open|ignore|important|silent|block 用 id 或关键词；silent=整个频道，block=这个发信人）\n' + attItems.map((it) => '- [' + String(it.id || '').slice(0, 10) + '] ' + clip(String(it.channel || it.source || ''), 16) + ' ' + clip(String(it.senderName || it.senderId || ''), 10) + '：' + clip(String(it.text || ''), 34)).join('\n') : '';
+
+  let parts = [indexLine, hitBlock, recentBlock, factBlock, prospectiveBlock, lessonsBlock, moodBlock, attentionBlock].filter(Boolean);
   let text = parts.join('\n\n');
   // 总预算：长期事实比"近期碎片"重要，超限先砍近期
   if (text.length > limits.maxChars && recentBlock) {
-    parts = [indexLine, hitBlock, factBlock].filter(Boolean);
+    parts = [indexLine, hitBlock, factBlock, prospectiveBlock, lessonsBlock, moodBlock, attentionBlock].filter(Boolean);
     text = parts.join('\n\n');
   }
   // 2026-12-14：软限制——超过目标 1.5 倍才硬裁（避免把命中/事实切掉）
@@ -229,6 +251,11 @@ export function renderLayeredPrompt(card, options = {}) {
       chars: text.length,
       matched,
       matchedIds,
+      prospectiveItems: proItems.length,
+      prospectiveIds,
+      lessonItems: lessonItems.length,
+      mood: moodRec ? moodRec.mood : undefined,
+      attentionItems: attItems.length,
     },
   };
 }

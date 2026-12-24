@@ -803,7 +803,7 @@ export function apply(ctx) {
         dsh: dshMode,
         effective: dshMode || mode.localMode,
         role: mode.localRole,
-        ownerQQ: all.qq?.ownerQQ ?? null,
+        ownerQQ: all.qq?.ownerQQ != null ? String(all.qq.ownerQQ) : null,
         allowGroups: all.qq?.allow?.groups?.length ?? 0,
         allowPrivate: all.qq?.allow?.private?.length ?? 0,
       },
@@ -831,8 +831,13 @@ export function apply(ctx) {
   // ── 配置读写 ────────────────────────────────────────────────────────────
   async function handleConfig(req, res) {
     if (req.method === 'GET') {
+      const view = readAll();
+      // config.json 里旧数据 ownerQQ 可能是数字；统一成字符串，避免 UI/对齐比较类型不一致
+      if (view?.qq && view.qq.ownerQQ !== undefined && view.qq.ownerQQ !== null) {
+        view.qq = { ...view.qq, ownerQQ: String(view.qq.ownerQQ) };
+      }
       json(res, 200, {
-        ok: true, ...readAll(), paths: pathSummary(), backups: listBackups(20),
+        ok: true, ...view, paths: pathSummary(), backups: listBackups(20),
         // 保存时回传这些戳：服务端据此判断"加载之后配置有没有被别处改过"
         stamps: {
           qq: fileStamp(QQ_CONFIG),
@@ -2348,6 +2353,9 @@ async function handleMemoryCard(req, res) {
   // 桥接的 goodError 只有一句 fetch failed，光看它没法给用户任何可执行的信息。
   async function diagnoseSnowLuma(bridgeSnow = {}, { bridge = null } = {}) {
     if (bridgeSnow.connected === true) return { state: 'ok', hint: '' };
+  if (usesExternalOneBotConfig()) {
+    return { state: 'onebot-generic', hint: '当前使用通用 OneBot / OneBot12 平台：请检查你的 OneBot 实现配置（不是 SnowLuma）' };
+  }
     if (bridge && bridge.running === false) {
       return {
         state: 'bridge-down',
@@ -2434,9 +2442,33 @@ async function handleMemoryCard(req, res) {
     }
   }
 
+  function usesExternalOneBotConfig() {
+    try {
+      const c = readQqConfig().config ?? {};
+      const explicit = String(c.adapter || c.platformProtocol || c.onebot?.protocol || c.snowluma?.protocol || c.onebot12?.protocol || '').toLowerCase();
+      if (explicit === 'onebot12') return true;
+      if (!c.onebot || typeof c.onebot !== 'object') return false;
+      const hostOf = (u) => { try { return new URL(String(u)).host; } catch { return ''; } };
+      const oneWs = hostOf(c.onebot.wsUrl);
+      const oneHttp = hostOf(c.onebot.httpUrl);
+      if (!oneWs && !oneHttp) return false;
+      const snow = (c.snowluma && typeof c.snowluma === 'object') ? c.snowluma : null;
+      if (snow) {
+        const sameWs = !oneWs || hostOf(snow.wsUrl) === oneWs;
+        const sameHttp = !oneHttp || hostOf(snow.httpUrl) === oneHttp;
+        if (sameWs && sameHttp) return false;
+      }
+      return true;
+    } catch { return false; }
+  }
+
+
   async function launchSnowLuma({ openWebui = true, hideConsoles = false } = {}) {
     if (process.env.SURFCORE_SKIP_AUTOSTART === '1') {
       return { ok: true, skipped: true, message: '测试环境：跳过打开 SnowLuma' };
+    }
+    if (usesExternalOneBotConfig()) {
+      return { ok: true, skipped: true, message: '已配置 OneBot 通用平台：不启动 SnowLuma，请自行运行你的 OneBot 实现' };
     }
     const cfg = readQqConfig().config?.snowluma ?? {};
     if (cfg.allowLaunch !== true) {

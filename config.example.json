@@ -42,6 +42,19 @@
       "cardMode": "text"
     }
   },
+  "onebot": {
+    "wsUrl": "ws://127.0.0.1:3001",
+    "httpUrl": "http://127.0.0.1:3000",
+    "accessToken": "",
+    "followDiscoveredEndpoint": true,
+    "reverse": {
+      "enabled": false,
+      "host": "127.0.0.1",
+      "port": 6700,
+      "path": "/onebot11",
+      "token": ""
+    }
+  },
   "snowluma": {
     "wsUrl": "ws://127.0.0.1:3001",
     "httpUrl": "http://127.0.0.1:3000",
@@ -440,5 +453,10 @@
       "uin": null,
       "name": ""
     }
+  },
+  "onebot12": {
+    "httpUrl": "http://127.0.0.1:3000",
+    "wsUrl": "ws://127.0.0.1:3001",
+    "accessToken": ""
   }
 }

@@ -13,15 +13,23 @@
  * 用法：node scripts/verify-memory-parity.mjs [--key private:100001]
  */
 import fs from 'node:fs';
+import { characterMemoryFiles } from '../src/platform/character-store.js';
 import os from 'node:os';
 import path from 'node:path';
 
 const REPO = path.resolve(path.dirname(new URL(import.meta.url).pathname.replace(/^\/([A-Za-z]:)/, '$1')), '..');
-const MEM_DIR = path.join(os.homedir(), '.dsh', 'surfcore', 'characters', 'char-mvtlbkwp', 'memory');
+const MEM_DIR = characterMemoryFiles().dir;
 const SKILLS = path.join(REPO, 'state', 'skills.json');
 
 const keyArgIdx = process.argv.indexOf('--key');
-const KEY = keyArgIdx >= 0 ? String(process.argv[keyArgIdx + 1] || '') : 'private:100001';
+let KEY = keyArgIdx >= 0 ? String(process.argv[keyArgIdx + 1] || '') : '';
+if (!KEY) {
+  try {
+    const gf = path.join(MEM_DIR, 'memory-card-prompt-qq-groups.json');
+    const keys = Object.keys(JSON.parse(fs.readFileSync(gf, 'utf8'))?.blocks ?? {});
+    KEY = keys[0] || 'private:100001';
+  } catch { KEY = 'private:100001'; }
+}
 
 const { loadMemoryCard, resolveMemoryCardPaths } = await import(`file:///${path.join(REPO, 'src', 'memory-card.js').replace(/\\/g, '/')}`);
 const { renderLayeredPrompt } = await import(`file:///${path.join(REPO, 'src', 'memory-prompt-layered.js').replace(/\\/g, '/')}`);
@@ -46,14 +54,21 @@ function bridgeBlock(key) {
 }
 
 /** B 路：接口/provider 现算。 */
-function providerBlock(key) {
+async function providerBlock(key) {
   const card = loadMemoryCard(resolveMemoryCardPaths(MEM_DIR));
   if (!card) return { text: '', source: '(读不到卡)' };
   let seeds = [];
   try { seeds = JSON.parse(fs.readFileSync(SKILLS, 'utf8')); } catch {}
   const scene = key.startsWith('group:') || key.startsWith('private:') ? 'chat' : 'game';
   const context = scene === 'chat' ? '群里 私聊 聊天 主人' : '明日方舟 部署 干员 关卡 敌人 绿格';
-  const r = renderLayeredPrompt(card, { scene, context, now: Date.now(), skills: seeds });
+  // 接收箱预览按会话过滤（与插件 memory-card.js 一致）
+  let attentionItems = [];
+  try {
+    const { loadAttentionStore } = await import(`file:///${path.join(REPO, 'memory-core', 'attention-store.js').replace(/\\/g, '/')}`);
+    const ast = loadAttentionStore(REPO);
+    attentionItems = (ast.items || []).filter((x) => x.state === 'unread' && String(x.channel) === key).slice(-3).reverse();
+  } catch {}
+  const r = renderLayeredPrompt(card, { scene, context, now: Date.now(), skills: seeds, attentionItems });
   const header = '（记忆按"索引 + 命中 + 近期"给，不是全部背一遍；需要更多可用 qq_memory_search 查原文）';
   const text = r.text ? `${header}\n\n${r.text}` : '';
   const provider = createNarrativeProvider({
@@ -66,7 +81,7 @@ function providerBlock(key) {
 }
 
 const a = bridgeBlock(KEY);
-const b = providerBlock(KEY);
+const b = await providerBlock(KEY);
 
 const linesOf = (t) => String(t ?? '').split('\n').map((x) => x.trim()).filter(Boolean);
 const setA = new Set(linesOf(a.text));

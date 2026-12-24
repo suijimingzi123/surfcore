@@ -9,6 +9,11 @@
 //
 // 用法：node src/bridge.js （先编辑 ../config.json）
 import fs from 'node:fs';
+import { createOneBot11ReverseServer } from './platform/onebot11-reverse-ws.js';
+import { onebot12EventToV11 } from './platform/onebot12-client.js';
+import { onebot12EventSourceFromConfig, createOneBot12ReverseServer } from './platform/onebot12-ws.js';
+import { createAdapterClient } from './platform/adapter-registry.js';
+import { resolveOneBotConfig } from './platform/onebot-client.js';
 import os from 'node:os';
 import http from 'node:http';
 import path from 'node:path';
@@ -625,6 +630,10 @@ function presetStatus(name) {
 // 宁可误拦，不可泄露。
 // 社交模式“静默标记”：模型输出该标记时，桥接不把内容发到 QQ。
 // 用于让 AI 在“不想接话/潜水”时有合法沉默出口，而不是写“（内心戏）”被当成消息发出去。
+function setOneBotWsUrl(cfg, url) {
+  if (cfg && cfg.onebot && typeof cfg.onebot === 'object') cfg.onebot.wsUrl = url;
+  else if (cfg && cfg.snowluma) cfg.snowluma.wsUrl = url;
+}
 const SILENT_MARKER = '[SILENT]';
 function isSilentMarker(text) {
   return /^\s*\[SILENT\]\s*$/i.test(String(text ?? '').trim());
@@ -908,6 +917,11 @@ function loadConfig() {
       ...(file.dsh ?? {})
     },
     snowluma: { wsUrl: 'ws://127.0.0.1:3001', accessToken: '', ...(file.snowluma ?? {}) },
+    // 2026-12-21：OneBot 平台配置（onebot 优先、snowluma 兜底；loadConfig 之前没带这个键，导致 config.onebot 在桥接里丢失）
+    onebot: (file.onebot && typeof file.onebot === 'object' && !Array.isArray(file.onebot)) ? file.onebot : null,
+    adapter: file.adapter ?? null,
+    platformProtocol: file.platformProtocol ?? null,
+    onebot12: (file.onebot12 && typeof file.onebot12 === 'object' && !Array.isArray(file.onebot12)) ? file.onebot12 : null,
     // 空 => 每个会话在 state/agents/<key> 下建独立工作目录
     sessionCwd: file.sessionCwd ?? '',
     agentPreset: file.agentPreset ?? 'qq-chat',
@@ -1510,6 +1524,10 @@ function consolePortInUse() {
       const out = execFileSync('netstat', ['-ano', '-p', 'TCP'], { encoding: 'utf8', timeout: 5000, stdio: ['ignore', 'pipe', 'ignore'] });
       return new RegExp(`[:.]${port}\\s+\\S+\\s+LISTENING`, 'i').test(out);
     }
+    if (process.platform === 'darwin') {
+      const out = execFileSync('lsof', ['-nP', `-iTCP:${port}`, '-sTCP:LISTEN'], { encoding: 'utf8', timeout: 5000, stdio: ['ignore', 'pipe', 'ignore'] });
+      return String(out).trim().length > 0;
+    }
     const out = execFileSync('sh', ['-c', 'ss -ltn 2>/dev/null || netstat -ltn 2>/dev/null || true'], { encoding: 'utf8', timeout: 5000, stdio: ['ignore', 'pipe', 'ignore'] });
     return new RegExp(`[:.]${port}\\s`).test(out);
   } catch {
@@ -2059,8 +2077,17 @@ async function main() {
 
   // 从 SnowLuma OneBot 拉取 QQ 账号收藏表情（fetch_custom_face_detail），并合并进本地库。
   // force=true 时忽略 TTL 强制刷新；失败时返回 null（调用方决定是否使用缓存）。
+  let stickerSyncUnsupportedLogged = false;
   async function syncStickerLibrary(force = false) {
     if (cfg.socialV2?.sticker?.enabled === false) return null;
+    // 通用 OneBot 平台没有 SnowLuma 的 fetch_custom_face_detail 私有动作：跳过远端同步，保留本地库
+    if (cfg.onebot || isOneBot12Config()) {
+      if (!stickerSyncUnsupportedLogged) {
+        stickerSyncUnsupportedLogged = true;
+        log('[sticker] 当前 OneBot 平台不支持私有动作 fetch_custom_face_detail，跳过收藏表情同步（本地库仍可用）');
+      }
+      return stickerEntries.length ? { entries: stickerEntries, syncedAt: stickerSyncedAt, fromCache: true } : null;
+    }
     const rawTtl = Number(cfg.socialV2?.sticker?.syncTtlMs);
     const ttl = Number.isFinite(rawTtl) ? Math.max(0, rawTtl) : 60000;
     const now = Date.now();
@@ -2496,7 +2523,7 @@ async function main() {
         if (assertSendAllowed) assertSendAllowed();
         // 语音条比图片大、要过一次 SILK 转码，给 60s 预算（文本/图片共用同一 sendChain，
         // 所以这条语音发完之前后面的文本会自然排队，不会插队到语音前面）。
-        const httpUrl = String(cfg.snowluma?.httpUrl || 'http://127.0.0.1:3000').replace(/\/+$/, '');
+        const httpUrl = resolveOneBotConfig(cfg).httpUrl;
         const action = kind === 'private' ? 'send_private_msg' : 'send_group_msg';
         const params = kind === 'private'
           ? { user_id: Number(id), message: [recordSegment] }
@@ -2505,7 +2532,7 @@ async function main() {
           method: 'POST',
           headers: {
             'content-type': 'application/json',
-            ...(cfg.snowluma?.accessToken ? { authorization: `Bearer ${cfg.snowluma.accessToken}` } : {})
+            ...(resolveOneBotConfig(cfg).token ? { authorization: `Bearer ${resolveOneBotConfig(cfg).token}` } : {})
           },
           body: JSON.stringify(params),
           signal: AbortSignal.timeout(60000)
@@ -2575,12 +2602,12 @@ async function main() {
   async function verifyVoiceMessageSent(messageId) {
     if (!messageId) return null;
     try {
-      const httpUrl = String(cfg.snowluma?.httpUrl || 'http://127.0.0.1:3000').replace(/\/+$/, '');
+      const httpUrl = resolveOneBotConfig(cfg).httpUrl;
       const res = await fetch(`${httpUrl}/get_msg`, {
         method: 'POST',
         headers: {
           'content-type': 'application/json',
-          ...(cfg.snowluma?.accessToken ? { authorization: `Bearer ${cfg.snowluma.accessToken}` } : {})
+          ...(resolveOneBotConfig(cfg).token ? { authorization: `Bearer ${resolveOneBotConfig(cfg).token}` } : {})
         },
         body: JSON.stringify({ message_id: Number(messageId) }),
         signal: AbortSignal.timeout(30000)
@@ -2624,12 +2651,12 @@ async function main() {
     const wantReadback = readback === true;
     if (wantReadback && sent.messageId) {
       try {
-        const httpUrl = String(cfg.snowluma?.httpUrl || 'http://127.0.0.1:3000').replace(/\/+$/, '');
+        const httpUrl = resolveOneBotConfig(cfg).httpUrl;
         const res = await fetch(`${httpUrl}/fetch_ptt_text`, {
           method: 'POST',
           headers: {
             'content-type': 'application/json',
-            ...(cfg.snowluma?.accessToken ? { authorization: `Bearer ${cfg.snowluma.accessToken}` } : {})
+            ...(resolveOneBotConfig(cfg).token ? { authorization: `Bearer ${resolveOneBotConfig(cfg).token}` } : {})
           },
           body: JSON.stringify({ message_id: String(sent.messageId) }),
           signal: AbortSignal.timeout(30000)
@@ -2681,7 +2708,7 @@ async function main() {
     segments.push({ type: 'image', data: { file: 'base64://' + image.buffer.toString('base64') } });
     const action = kind === 'private' ? 'send_private_msg' : 'send_group_msg';
     const params = kind === 'private' ? { user_id: Number(id), message: segments } : { group_id: Number(id), message: segments };
-    const httpUrl = String(cfg.snowluma?.httpUrl || 'http://127.0.0.1:3000').replace(/\/+$/, '');
+    const httpUrl = resolveOneBotConfig(cfg).httpUrl;
     // 与文本发送共用 sendChain，保证“先文字后表情”的真人顺序不被并发工具调用打乱。
     let sendResolve;
     let sendReject;
@@ -2698,7 +2725,7 @@ async function main() {
           method: 'POST',
           headers: {
             'content-type': 'application/json',
-            ...(cfg.snowluma?.accessToken ? { authorization: `Bearer ${cfg.snowluma.accessToken}` } : {})
+            ...(resolveOneBotConfig(cfg).token ? { authorization: `Bearer ${resolveOneBotConfig(cfg).token}` } : {})
           },
           body: JSON.stringify(params),
           signal: AbortSignal.timeout(15000)
@@ -3511,20 +3538,22 @@ async function main() {
     // 默认只允许把 launch token 交给回环地址；远程 DSH 需要显式 opt-in（见 dsh-client.ensureAuth）。
     allowRemote: cfg.dsh.allowRemote === true
   });
-  // DSH 的模型目录 RPC：0.1.5 是 `session/modelCatalog`。**不能走基类门面**
-  // `api.sessions.modelCatalog` —— 桥接钉住的 `@deepseek-ai/dsh-host-apiproxy@0.1.1-rc.2`
-  // 的 sessions 门面里根本没有这个方法（只有 `models` → 已下线的 `session/models`），
-  // 调用会抛 “api.sessions.modelCatalog is not a function”，让思考强度档位静默退回内置清单。
-  // 这里直接用桥接自己覆写的 callUnary（它本来就是为「不依赖旧版客户端域方法」而存在的），
-  // 并保留一次 `session/models` 回落以兼容更老的 DSH。
+  // DSH 的模型目录 RPC：0.3.0-rc.4 起是 `models.catalog`；
+  // 旧版是 `session.modelCatalog`，再老的是 `session.models`。
+  // 这里直接用桥接自己覆写的 callUnary，按新→旧逐级回落。
   const modelCatalogErrorLogged = new Set();
   async function fetchModelCatalog() {
+    const isNotFound = (error) => /not.?found|unknown|unsupported|404|invalid server-response/i.test(String(error?.message ?? error));
     try {
-      return await api.callUnary('session.modelCatalog', {});
-    } catch (error) {
-      const message = String(error?.message ?? error);
-      if (!/not.?found|unknown|unsupported|404|invalid server-response/i.test(message)) throw error;
-      return api.callUnary('session.models', {});
+      return await api.callUnary('models.catalog', {});
+    } catch (e1) {
+      if (!isNotFound(e1)) throw e1;
+      try {
+        return await api.callUnary('session.modelCatalog', {});
+      } catch (e2) {
+        if (!isNotFound(e2)) throw e2;
+        return api.callUnary('session.models', {});
+      }
     }
   }
 
@@ -4466,12 +4495,13 @@ async function main() {
   function notifySendChannelDown(reason = '') {
     // 启动时 SnowLuma 还没开：这是“未启动”，不是“断线”。只记日志，不弹 L2。
     if (!snowlumaHealth.everConnected) {
-      log(`[snowluma] 尚未连接（${String(reason || '未启动').slice(0, 120)}）；等待用户启动 SnowLuma，不弹断线告警`);
+      log(`[${onebotPlatformLabel().toLowerCase()}] 尚未连接（${String(reason || '未启动').slice(0, 120)}）；等待用户启动 ${onebotPlatformLabel()}，不弹断线告警`);
       return;
     }
     if (snowlumaHealth.downNotified) return;
     snowlumaHealth.downNotified = true;
-    const message = String(reason || 'SnowLuma 连接断开').slice(0, 300);
+    const labelNow = onebotPlatformLabel();
+    const message = String(reason || `${labelNow} 连接断开`).slice(0, 300);
     gateEvents.record({
       gate: 'snowluma',
       kind: 'fault',
@@ -4479,12 +4509,16 @@ async function main() {
       action: 'blocked',
       reason: { code: 'SNOWLUMA_OFFLINE', message },
       impact: '当前无法把消息发到 QQ；通道恢复前会自动跳过主动唤醒，避免先生成后丢弃、白烧 token。',
-      recommendation: '启动或重启 SnowLuma（launcher.bat），确认 OneBot HTTP :3000 与 WS :3001 可用；恢复后会自动继续。',
+      recommendation: onebotPlatformLabel() === 'SnowLuma'
+        ? '启动或重启 SnowLuma（launcher.bat），确认 OneBot HTTP :3000 与 WS :3001 可用；恢复后会自动继续。'
+        : `确认你的 ${onebotPlatformLabel()} 实现正在运行，且 wsUrl/httpUrl/token 与 config.onebot 一致；恢复后会自动继续。`,
       confidence: 'confirmed',
       dedupeKey: 'snowluma:send-channel-down',
     });
-    log('❌ SnowLuma 发送通道不可用；自动唤醒已暂停，避免空烧 token。');
-    log('   处理：启动/重启 SnowLuma（launcher.bat），确认 HTTP :3000 与 WS :3001 可用；恢复后自动继续。');
+    log(`❌ ${onebotPlatformLabel()} 发送通道不可用；自动唤醒已暂停，避免空烧 token。`);
+    log(onebotPlatformLabel() === 'SnowLuma'
+      ? '   处理：启动/重启 SnowLuma（launcher.bat），确认 HTTP :3000 与 WS :3001 可用；恢复后自动继续。'
+      : `   处理：确认你的 ${onebotPlatformLabel()} 在运行，且 config.onebot 的 wsUrl/httpUrl/token 正确；恢复后自动继续。`);
   }
 
   /**
@@ -4523,13 +4557,13 @@ async function main() {
       kind: 'fault',
       event: 'send-channel-restored',
       action: 'allowed',
-      reason: { code: 'SNOWLUMA_RESTORED', message: 'SnowLuma 已重新连接' },
+      reason: { code: 'SNOWLUMA_RESTORED', message: `${onebotPlatformLabel()} 已重新连接` },
       impact: '发送通道恢复，自动唤醒可以继续。',
       recommendation: '无需操作。',
       confidence: 'confirmed',
       dedupeKey: 'snowluma:send-channel-restored',
     });
-    log('✅ SnowLuma 发送通道已恢复，自动唤醒恢复。');
+    log(`✅ ${onebotPlatformLabel()} 发送通道已恢复，自动唤醒恢复。`);
     try {
       for (const key of socialV2.conversations.keys()) {
         const st = getSocialV2State(key);
@@ -4704,13 +4738,13 @@ function reportSnowlumaHealth() {
    *    这里只是**兜底轮询**：主路径是每 30 秒一次的心跳（免费，见 onEvent）。
    */
   async function pollSnowlumaStatus() {
-    const httpUrl = String(cfg.snowluma?.httpUrl || 'http://127.0.0.1:3000').replace(/\/+$/, '');
+    const httpUrl = resolveOneBotConfig(cfg).httpUrl;
     try {
       const res = await fetch(`${httpUrl}/get_status`, {
         method: 'POST',
         headers: {
           'content-type': 'application/json',
-          ...(cfg.snowluma?.accessToken ? { authorization: `Bearer ${cfg.snowluma.accessToken}` } : {}),
+          ...(resolveOneBotConfig(cfg).token ? { authorization: `Bearer ${resolveOneBotConfig(cfg).token}` } : {}),
         },
         body: '{}',
         signal: AbortSignal.timeout(8000),
@@ -6295,10 +6329,7 @@ function reportSnowlumaHealth() {
           if (!allowed(kind, id, cfg)) { sendJson({ ok: false, error: `目标不在白名单内（${kind} ${id}），请先加入白名单` }, 403); return; }
           if (!modeAllowed(`${kind}:${id}`, kind, id, cfg, currentMode)) { sendJson({ ok: false, error: `当前模式（${currentMode}）不允许向 ${kind}:${id} 发送测试消息` }, 403); return; }
           try {
-            const safeMessage = escapeCqText(redactKnownTokensOnly(message));
-            const result = kind === 'private'
-              ? await bot.sendPrivateMessage(id, text(safeMessage))
-              : await bot.sendGroupMessage(id, text(safeMessage));
+            const result = await sendTextNow(kind, id, redactKnownTokensOnly(message));
             log(`控制台：测试发送 ${kind}:${id} 成功`);
             sendJson({ ok: true, kind, id, message_id: result?.message_id ?? result });
           } catch (error) {
@@ -8174,12 +8205,12 @@ function reportSnowlumaHealth() {
             let readbackText = null;
             if (body.readback === true && sent.messageId) {
               try {
-                const httpUrl = String(cfg.snowluma?.httpUrl || 'http://127.0.0.1:3000').replace(/\/+$/, '');
+                const httpUrl = resolveOneBotConfig(cfg).httpUrl;
                 const res = await fetch(`${httpUrl}/fetch_ptt_text`, {
                   method: 'POST',
                   headers: {
                     'content-type': 'application/json',
-                    ...(cfg.snowluma?.accessToken ? { authorization: `Bearer ${cfg.snowluma.accessToken}` } : {})
+                    ...(resolveOneBotConfig(cfg).token ? { authorization: `Bearer ${resolveOneBotConfig(cfg).token}` } : {})
                   },
                   body: JSON.stringify({ message_id: String(sent.messageId) }),
                   signal: AbortSignal.timeout(30000)
@@ -9673,7 +9704,7 @@ function reportSnowlumaHealth() {
           }
           const fullText = title && title !== '通知' ? `【${title}】\n${message}` : message;
           try {
-            const sent = await withTimeout(bot.sendPrivateMessage(Number(owner), text(escapeCqText(fullText))), SEND_TIMEOUT_MS, 'QQ 管理员通知');
+            const sent = await withTimeout(sendTextNow('private', Number(owner), fullText), SEND_TIMEOUT_MS, 'QQ 管理员通知');
             log(`控制台：管理员通知已私聊 ${owner}`);
             sendJson({ ok: true, owner, messageId: sent?.message_id ?? null });
           } catch (error) {
@@ -10033,7 +10064,7 @@ function reportSnowlumaHealth() {
           const maxChars = Math.max(0, Math.min(10_000_000, Number(body.maxChars) || 0));
           const message = `【记忆卡】容量已到 ${percent}%（${chars}/${maxChars} 字）。该压缩了：打开 DSH → 设置 → SurfCore → 记忆。`;
           try {
-            await withTimeout(bot.sendPrivateMessage(Number(cfg.ownerQQ), text(escapeCqText(message))), SEND_TIMEOUT_MS, '记忆卡告警私聊');
+            await withTimeout(sendTextNow('private', Number(cfg.ownerQQ), message), SEND_TIMEOUT_MS, '记忆卡告警私聊');
             memoryCardNotifyAt.set(level, now);
             log(`已私聊管理员记忆卡容量告警（${percent}%）`);
             auditOwner('memory.alert', {
@@ -10099,6 +10130,78 @@ function reportSnowlumaHealth() {
   const fishGroupNames = new Map(); // groupId -> group_name（'' = 查不到）
   const fishChatWindows = new Map(); // groupId -> [{sender,userId,time,isSelf,isOwner,fish}]
 
+  function onebotPlatformLabel() {
+    if (isOneBot12Config()) return 'OneBot12';
+    return cfg.onebot ? 'OneBot' : 'SnowLuma';
+  }
+
+  function isOneBot12Config() {
+    const explicit = cfg.adapter || cfg.platformProtocol || cfg.onebot?.protocol || cfg.snowluma?.protocol || cfg.onebot12?.protocol;
+    return String(explicit || '').toLowerCase() === 'onebot12';
+  }
+
+  const ob12SenderCache = new Map();
+
+  async function enrichOneBot12Sender(raw) {
+    try {
+      const userId = raw?.user_id;
+      if (!userId || raw?.sender?.nickname) return;
+      const groupId = raw?.group_id;
+      const key = (groupId ? 'g:' + groupId + ':' : 'u:') + userId;
+      const cached = ob12SenderCache.get(key);
+      if (cached && Date.now() - cached.at < 10 * 60_000) {
+        if (cached.name) raw.sender = { nickname: cached.name };
+        return;
+      }
+      const client = createAdapterClient(cfg, { fetchImpl: fetch });
+      let d = null;
+      try {
+        if (groupId) d = await client.call('get_group_member_info', { group_id: String(groupId), user_id: String(userId) });
+        else d = await client.call('get_user_info', { user_id: String(userId) });
+      } catch {}
+      const name = String(d?.card || d?.user_displayname || d?.user_name || d?.nickname || '');
+      if (ob12SenderCache.size > 500) ob12SenderCache.clear();
+      ob12SenderCache.set(key, { at: Date.now(), name });
+      if (name) raw.sender = { nickname: name };
+    } catch {}
+  }
+
+  async function resolveOneBot12Media(raw) {
+    try {
+      const segs = Array.isArray(raw?.message) ? raw.message : [];
+      const mediaTypes = new Set(['image', 'video', 'audio', 'record', 'file']);
+      const pending = segs.filter((seg) => mediaTypes.has(String(seg?.type)) && seg?.data?.file_id && !seg?.data?.url);
+      if (!pending.length) return;
+      const client = createAdapterClient(cfg, { fetchImpl: fetch });
+      for (const seg of pending) {
+        try {
+          const d = await client.call('get_file', { file_id: String(seg.data.file_id), type: 'url' });
+          if (d?.url) seg.data.url = String(d.url);
+        } catch {}
+      }
+    } catch {}
+  }
+
+  async function sendTextNow(kind, id, messageText) {
+    if (isOneBot12Config()) return sendOneBot12Text(kind, id, messageText);
+    if (cfg.onebot) return sendOneBot11Text(kind, id, messageText);
+    return kind === 'private'
+      ? bot.sendPrivateMessage(Number(id), text(escapeCqText(messageText)))
+      : bot.sendGroupMessage(Number(id), text(escapeCqText(messageText)));
+  }
+
+  async function sendOneBot11Text(kind, id, part) {
+    const client = createAdapterClient(cfg, { fetchImpl: fetch });
+    const message = [{ type: 'text', data: { text: escapeCqText(part) } }];
+    return kind === 'private' ? client.sendPrivateMessage(Number(id), message) : client.sendGroupMessage(Number(id), message);
+  }
+
+  async function sendOneBot12Text(kind, id, textToSend) {
+    const client = createAdapterClient(cfg, { fetchImpl: fetch });
+    const message = [{ type: 'text', data: { text: String(textToSend ?? '') } }];
+    return kind === 'private' ? client.sendPrivateMessage(id, message) : client.sendGroupMessage(id, message);
+  }
+
   function sendToQQ(key, msg) {
     const assertSendAllowed = captureSendGuard(key);
     const safeMsg = redactKnownTokensOnly(msg);
@@ -10110,8 +10213,7 @@ function reportSnowlumaHealth() {
       sendChain = sendChain
         .then(async () => {
           assertSendAllowed();
-          if (kind === 'private') await withTimeout(bot.sendPrivateMessage(Number(id), text(escapeCqText(part))), SEND_TIMEOUT_MS, `QQ发送 ${kind}:${id}`);
-          else await withTimeout(bot.sendGroupMessage(Number(id), text(escapeCqText(part))), SEND_TIMEOUT_MS, `QQ发送 ${kind}:${id}`);
+          await withTimeout(sendTextNow(kind, id, part), SEND_TIMEOUT_MS, `QQ发送 ${kind}:${id}`);
           noteSendSuccess(key);
           outbox.markSent(kind, id, part);
         })
@@ -10308,8 +10410,7 @@ function reportSnowlumaHealth() {
       sendChain = sendChain
         .then(async () => {
           assertSendAllowed();
-          if (kind === 'private') await withTimeout(bot.sendPrivateMessage(Number(id), text(escapeCqText(msg))), SEND_TIMEOUT_MS, `QQ发送 ${kind}:${id}`);
-          else await withTimeout(bot.sendGroupMessage(Number(id), text(escapeCqText(msg))), SEND_TIMEOUT_MS, `QQ发送 ${kind}:${id}`);
+          await withTimeout(sendTextNow(kind, id, msg), SEND_TIMEOUT_MS, `QQ发送 ${kind}:${id}`);
           sent.push(msg);
         })
         .catch((error) => {
@@ -10354,9 +10455,30 @@ function reportSnowlumaHealth() {
       throw new Error('发送内容包含会话令牌，已阻止发送');
     }
     segments.push({ type: 'text', data: { text: escapeCqText(rawMessage) } });
+    // OneBot12 发送（适配器分流；只覆盖文本+reply+at；媒体/语音仍走 OneBot11 路径）
+    if (isOneBot12Config()) {
+      const sendKey = kind + ':' + id;
+      try {
+        const ob12 = segments.map((s) => {
+          if (s.type === 'reply') return { type: 'reply', data: { message_id: String(s.data?.id ?? '') } };
+          if (s.type === 'at') return { type: 'mention', data: { user_id: String(s.data?.qq ?? '') } };
+          if (s.type === 'text') return { type: 'text', data: { text: rawMessage } };
+          return s;
+        });
+        const client = createAdapterClient(cfg, { fetchImpl: fetch });
+        const data = kind === 'private' ? await client.sendPrivateMessage(id, ob12) : await client.sendGroupMessage(id, ob12);
+        noteSendSuccess(sendKey); outbox.markSent(kind, id, rawMessage); return data;
+      } catch (error) {
+        noteSendFailure(sendKey, error);
+        if (!fromOutbox && isConnectionSendError(error)) {
+          if (outbox.push(kind, id, rawMessage, { replyToMessageId, atUserId })) log('[outbox] 暂存待补发 1 条（' + kind + ':' + id + '），累计 ' + outbox.stats().count + ' 条');
+        }
+        throw error;
+      }
+    }
     const action = kind === 'private' ? 'send_private_msg' : 'send_group_msg';
     const params = kind === 'private' ? { user_id: Number(id), message: segments } : { group_id: Number(id), message: segments };
-    const httpUrl = String(cfg.snowluma?.httpUrl || 'http://127.0.0.1:3000').replace(/\/+$/, '');
+    const httpUrl = resolveOneBotConfig(cfg).httpUrl;
     const sendKey = `${kind}:${id}`;
     let res;
     try {
@@ -10364,7 +10486,7 @@ function reportSnowlumaHealth() {
         method: 'POST',
         headers: {
           'content-type': 'application/json',
-          ...(cfg.snowluma?.accessToken ? { authorization: `Bearer ${cfg.snowluma.accessToken}` } : {})
+          ...(resolveOneBotConfig(cfg).token ? { authorization: `Bearer ${resolveOneBotConfig(cfg).token}` } : {})
         },
         body: JSON.stringify(params),
         signal: AbortSignal.timeout(15000)
@@ -10411,12 +10533,12 @@ function reportSnowlumaHealth() {
     if (!Array.isArray(segments) || !segments.length) throw new Error('消息段为空');
     const action = kind === 'private' ? 'send_private_msg' : 'send_group_msg';
     const params = kind === 'private' ? { user_id: Number(id), message: segments } : { group_id: Number(id), message: segments };
-    const httpUrl = String(cfg.snowluma?.httpUrl || 'http://127.0.0.1:3000').replace(/\/+$/, '');
+    const httpUrl = resolveOneBotConfig(cfg).httpUrl;
     const res = await fetch(`${httpUrl}/${action}`, {
       method: 'POST',
       headers: {
         'content-type': 'application/json',
-        ...(cfg.snowluma?.accessToken ? { authorization: `Bearer ${cfg.snowluma.accessToken}` } : {})
+        ...(resolveOneBotConfig(cfg).token ? { authorization: `Bearer ${resolveOneBotConfig(cfg).token}` } : {})
       },
       body: JSON.stringify(params),
       signal: AbortSignal.timeout(20000)
@@ -10439,12 +10561,12 @@ function reportSnowlumaHealth() {
     fetchVideoInfo,
     // 仅 miniapp 模式会用到：调 SnowLuma 的小程序 ARK。
     requestMiniArk: async ({ title, desc, picUrl, jumpUrl }) => {
-      const httpUrl = String(cfg.snowluma?.httpUrl || 'http://127.0.0.1:3000').replace(/\/+$/, '');
+      const httpUrl = resolveOneBotConfig(cfg).httpUrl;
       const res = await fetch(`${httpUrl}/get_mini_app_ark`, {
         method: 'POST',
         headers: {
           'content-type': 'application/json',
-          ...(cfg.snowluma?.accessToken ? { authorization: `Bearer ${cfg.snowluma.accessToken}` } : {})
+          ...(resolveOneBotConfig(cfg).token ? { authorization: `Bearer ${resolveOneBotConfig(cfg).token}` } : {})
         },
         body: JSON.stringify({ type: 'bili', title, desc, picUrl, jumpUrl }),
         signal: AbortSignal.timeout(20000)
@@ -12898,13 +13020,10 @@ function reportSnowlumaHealth() {
   }
 
   // 活跃阶段：只贴"没给过 AI 的新消息"（上下文在会话历史里，不重复贴，不贴人格）
-  // allowSilent=false 表示这条必须回（被 @/点名/私聊等），不提供 [SILENT] 出口。
+  // 2026-12-20：所有消息都允许 [SILENT]（不再有“必须回”的强制出口）。
   function buildBatchPrompt(key, newMsgs, allowSilent = true) {
     const lines = newMsgs.map((m) => `${m.isOwner ? ownerMessageTag() : ''}${m.sender}：${m.text}${mediaHintFor(key, m.messageId, m.media)}`).join('\n');
     const directionHint = lines.includes('[引用') ? `${DIRECTION_HINT}\n` : '';
-    if (!allowSilent) {
-      return `【新消息】\n${lines}\n\n${directionHint}请回复消息。\n${SPACE_SPLIT_HINT}`;
-    }
     return `【新消息】\n${lines}\n\n${directionHint}请根据情况决定是否回复。如果不需要回应、想潜水/不接话，请只输出 ${SILENT_MARKER}；否则正常回复。\n${SPACE_SPLIT_HINT}`;
   }
 
@@ -13520,13 +13639,13 @@ function reportSnowlumaHealth() {
    * @returns {Promise<{ok:boolean, retry?:boolean, reason?:string}>}
    */
   async function probeOneBotSendable() {
-    const httpUrl = String(cfg.snowluma?.httpUrl || 'http://127.0.0.1:3000').replace(/\/+$/, '');
+    const httpUrl = resolveOneBotConfig(cfg).httpUrl;
     try {
       const res = await fetch(`${httpUrl}/get_status`, {
         method: 'POST',
         headers: {
           'content-type': 'application/json',
-          ...(cfg.snowluma?.accessToken ? { authorization: `Bearer ${cfg.snowluma.accessToken}` } : {}),
+          ...(resolveOneBotConfig(cfg).token ? { authorization: `Bearer ${resolveOneBotConfig(cfg).token}` } : {}),
         },
         body: '{}',
         signal: AbortSignal.timeout(3000),
@@ -13648,8 +13767,26 @@ function reportSnowlumaHealth() {
   }
 
   // 实际的 DSH prompt 投递（不再直接对外暴露，统一走 promptQueues 串行队列）。
+  // 2026-12-19：注意力门控——静默/屏蔽的频道不投递（消息仍留在接收箱）
+  function isAttentionMuted(key, text = '') {
+    try {
+      const st = JSON.parse(fs.readFileSync(path.join(ROOT, 'state', 'attention-state.json'), 'utf8'));
+      const rank = { notify: 1, important: 2, silent: 3, block: 4 };
+      let level = 'notify';
+      for (const pol of st.policies || []) {
+        const hit = (pol.scope === 'channel' && String(pol.value) === key)
+          || (pol.scope === 'keyword' && pol.value && String(text).includes(pol.value))
+          || (pol.scope === 'source' && pol.value === 'qq');
+        if (hit && rank[pol.level] > rank[level]) level = pol.level;
+      }
+      if ((st.prefs?.safetySources ?? []).includes('qq')) return false;
+      return level === 'silent' || level === 'block';
+    } catch { return false; }
+  }
+
   async function deliverPromptNow(key, promptText, opts = {}) {
     if (!isSessionAllowedInCurrentMode(key)) throw new Error(`当前模式不允许会话 ${key}`);
+    if (isAttentionMuted(key, promptText)) { log('[attention] ' + key + ' 被静默/屏蔽，跳过投递（消息仍在接收箱）'); return { ok: true, skipped: true }; }
     // 记录"本轮唤醒原因"给工作区闸门用：同一次唤醒里她才能派活；
     // 群友的话/主动冒泡/定时唤醒都不在白名单，闸门会拒。
     if (opts.wakeReason) {
@@ -13782,6 +13919,14 @@ function reportSnowlumaHealth() {
       if (!opts.silent) await sendToQQ(key, `⚠️ 消息未被接受：${safeErrText}`);
       return { ok: false, error: safeErrText };
     }
+    // 2026-12-20：投递成功 → 这个频道的未读项标成已看（不再占“接收箱未读”）
+    try {
+      const ap = path.join(ROOT, 'state', 'attention-state.json');
+      const ast = JSON.parse(fs.readFileSync(ap, 'utf8'));
+      let ch = 0;
+      for (const it of (ast.items || [])) if (String(it.channel) === key && it.state === 'unread') { it.state = 'seen'; ch += 1; }
+      if (ch) fs.writeFileSync(ap, JSON.stringify(ast, null, 2), 'utf8');
+    } catch {}
     if (wakeSnapshot && isCurrentSession(key, sessionId)
         && socialV2.conversations.get(canonicalV2Key(key)) === wakeState
         && wakeState.agentToken === wakeToken) {
@@ -13898,7 +14043,7 @@ function reportSnowlumaHealth() {
           st.nextCheckAt = now + randInt(Number(cfg.social?.activeCheckMinMs ?? 20000), Number(cfg.social?.activeCheckMaxMs ?? 40000));
           if (newMsgs.length) {
             st.lastActiveMessageAt = now;
-            const mustReply = key.startsWith('private:') || newMsgs.some((m) => m.quoteTargetIsSelf || isMustReplyText(m.plain ?? m.text));
+    const mustReply = false; // 2026-12-20：不再强制回复（原：私聊/引用/关键词）
 
             // 选择性沉默：只对非必须回的普通闲聊生效；直接提问/点名永远走正常回复
             if (!mustReply) {
@@ -14303,7 +14448,7 @@ function reportSnowlumaHealth() {
   async function sendGroupWithAt(key, qq, text) {
     const [kind, id] = key.split(':');
     if (kind !== 'group') return sendToQQ(key, text);
-    const httpUrl = String(cfg.snowluma?.httpUrl || 'http://127.0.0.1:3000').replace(/\/+$/, '');
+    const httpUrl = resolveOneBotConfig(cfg).httpUrl;
     const body = {
       group_id: Number(id),
       message: [
@@ -14315,7 +14460,7 @@ function reportSnowlumaHealth() {
       method: 'POST',
       headers: {
         'content-type': 'application/json',
-        ...(cfg.snowluma?.accessToken ? { authorization: `Bearer ${cfg.snowluma.accessToken}` } : {})
+        ...(resolveOneBotConfig(cfg).token ? { authorization: `Bearer ${resolveOneBotConfig(cfg).token}` } : {})
       },
       body: JSON.stringify(body),
       signal: AbortSignal.timeout(20000)
@@ -16069,13 +16214,13 @@ function reportSnowlumaHealth() {
     const params = kind === 'private'
       ? { user_id: Number(id), count }
       : { group_id: Number(id), count };
-    const httpUrl = String(cfg.snowluma?.httpUrl || 'http://127.0.0.1:3000').replace(/\/+$/, '');
+    const httpUrl = resolveOneBotConfig(cfg).httpUrl;
     try {
       const res = await fetch(`${httpUrl}/${action}`, {
         method: 'POST',
         headers: {
           'content-type': 'application/json',
-          ...(cfg.snowluma?.accessToken ? { authorization: `Bearer ${cfg.snowluma.accessToken}` } : {})
+          ...(resolveOneBotConfig(cfg).token ? { authorization: `Bearer ${resolveOneBotConfig(cfg).token}` } : {})
         },
         body: JSON.stringify(params),
         signal: AbortSignal.timeout(15000)
@@ -16597,6 +16742,18 @@ function reportSnowlumaHealth() {
     // 记忆卡原料：在静默/审批/命令等分支之前记录，避免「主人说的话没进记忆」。
     noteSecretInInbound(key, plainContent || textContent, isOwner);
     recordMemoryInboxEvent({ key, kind, event, plainContent, textContent, isOwner, quoteTargetIsSelf });
+    // 2026-12-19：先进「注意力接收箱」（手机式；默认重要）；不阻塞、失败不影响消息
+    try {
+      const am = path.join(ROOT, 'memory-core', 'attention.js');
+      const ast = path.join(ROOT, 'memory-core', 'attention-store.js');
+      Promise.all([import('file:///' + am.split('\\').join('/')), import('file:///' + ast.split('\\').join('/'))]).then(([, store]) => {
+        const text = String(plainContent || textContent || '').trim();
+        if (!text) return;
+        const at = Date.now();
+        const id = 'qq-' + Buffer.from([String(event.message_id ?? ''), key, String(event.user_id ?? ''), text].join('|')).toString('base64url').slice(0, 24);
+        store.ingestIncoming(ROOT, { id, source: 'qq', channel: key, senderId: String(event.user_id ?? ''), senderName: kind === 'private' ? (event.sender?.nickname || '私聊') : (event.sender?.card || event.sender?.nickname || String(event.user_id ?? '')), text, at, atSelf: quoteTargetIsSelf === true, isDirect: kind === 'private' || isOwner }, at);
+      }).catch(() => {});
+    } catch {}
     // 2026-12-15：每条收到的消息 → 关系信号（吵架/安慰/越界），让关系随聊天真的变化。
     // 不阻塞主流程；失败只丢这一次信号。
     if (kind === 'private' || isOwner) {
@@ -17029,9 +17186,8 @@ function reportSnowlumaHealth() {
       const roleHint = currentRoleHint(key);
       const currentLine = (isOwner && kind === 'private') ? `${ownerMessageTag()}${sender}：${textContent}` : `${sender}：${textContent}`;
       const directionHint = textContent.includes('[引用') ? DIRECTION_HINT + '\n' : '';
-      const replyInstruction = direct
-        ? `请回复消息。\n${directionHint}${SPACE_SPLIT_HINT}`
-        : `请根据情况决定是否回复。如果不需要回应、想潜水/不接话，请只输出 ${SILENT_MARKER}；否则正常回复。\n${directionHint}${SPACE_SPLIT_HINT}`;
+      // 2026-12-20：即使 @/引用/私聊，也不强制回复
+      const replyInstruction = `是否回复由你决定；不想回应、想潜水/不接话，就只输出 ${SILENT_MARKER}；否则正常回复。\n${directionHint}${SPACE_SPLIT_HINT}`;
       const biliRecall = cfg.biliBridge?.enabled && cfg.biliBridge?.memory?.enabled !== false
         ? biliMemory.recallBlock(textContent)
         : '';
@@ -17943,10 +18099,83 @@ function reportSnowlumaHealth() {
 
   // QQ 侧（SnowLuma OneBot WebSocket 客户端）
   const bot = new SnowLumaWebSocketClient({
-    url: cfg.snowluma.wsUrl,
-    accessToken: cfg.snowluma.accessToken || undefined,
+    url: resolveOneBotConfig(cfg).wsUrl,
+    accessToken: resolveOneBotConfig(cfg).token || undefined,
     reconnect: true
   });
+
+  // 2026-12-21：反向 WS（OneBot 实现主动连入；收事件；发送/查询仍走 HTTP）
+  const dispatchReverseEvent = async (event) => {
+    try {
+      if (!event) return;
+      if (event.post_type === 'message') {
+        if (event.message_type === 'private') {
+          if (String(event.user_id ?? '') === String(event.self_id ?? '')) return;
+          await handleIncoming('private', event.user_id, event, cfg);
+        } else if (event.message_type === 'group') {
+          if (String(event.sender?.user_id ?? '') === String(event.self_id ?? '')
+            || String(event.user_id ?? '') === String(event.self_id ?? '')) return;
+          await handleIncoming('group', event.group_id, event, cfg);
+        }
+      } else if (event.post_type === 'notice' && event.notice_type === 'notify') {
+        await handlePokeNotice(event);
+      }
+    } catch (error) { log('处理反向 WS 事件出错:', error?.message ?? error); }
+  };
+  async function handleOneBot12Event(raw) {
+    try {
+      await enrichOneBot12Sender(raw);
+      await resolveOneBot12Media(raw);
+      const ev = onebot12EventToV11(raw);
+      if (!ev) return;
+      if (ev.post_type === 'message' && ev.message_type === 'private') {
+        if (String(ev.user_id ?? '') === String(ev.self_id ?? '')) return;
+        await handleIncoming('private', ev.user_id, ev, cfg);
+      } else if (ev.post_type === 'message' && ev.message_type === 'group') {
+        if (String(ev.sender?.user_id ?? '') === String(ev.self_id ?? '')
+          || String(ev.user_id ?? '') === String(ev.self_id ?? '')) return;
+        await handleIncoming('group', ev.group_id, ev, cfg);
+      }
+    } catch (error) { log('处理 OneBot12 事件出错:', error?.message ?? error); }
+  }
+
+  const useOneBot12 = isOneBot12Config();
+  if (useOneBot12) {
+    // OneBot12 事件接入：有反向 WS 配置就监听反向；否则连正向 WS
+    const ob12Rev = cfg.onebot12?.reverse || cfg.onebot12?.reverseWs;
+    if (ob12Rev && ob12Rev.enabled !== false && Number(ob12Rev.port) > 0) {
+      try {
+        const ob12Reverse = createOneBot12ReverseServer({
+          host: String(ob12Rev.host || '127.0.0.1'),
+          port: Number(ob12Rev.port),
+          token: String(ob12Rev.token || ''),
+          path: String(ob12Rev.path || '/onebot12'),
+          onEvent: (raw) => { void handleOneBot12Event(raw); },
+        });
+        ob12Reverse.ready()
+          .then(() => log('OneBot12 反向 WS 已监听 ' + String(ob12Rev.host || '127.0.0.1') + ':' + ob12Reverse.port))
+          .catch((error) => log('OneBot12 反向 WS 监听失败：', error?.message ?? error));
+      } catch (error) { log('OneBot12 反向 WS 启动失败：', error?.message ?? error); }
+    } else {
+      const ob12 = onebot12EventSourceFromConfig(cfg, { reconnect: true, onEvent: handleOneBot12Event });
+      ob12.connect().then(() => log('OneBot12 事件源已连接')).catch((error) => log('OneBot12 事件源连接失败：', error?.message ?? error));
+    }
+  }
+  const reverseCfg = cfg.onebot?.reverse || cfg.onebot?.reverseWs;
+  if (reverseCfg && reverseCfg.enabled !== false && Number(reverseCfg.port) > 0) {
+    try {
+      const reverseWs = createOneBot11ReverseServer({
+        host: String(reverseCfg.host || '127.0.0.1'),
+        port: Number(reverseCfg.port),
+        token: String(reverseCfg.token || ''),
+        ...(reverseCfg.path ? { path: String(reverseCfg.path) } : {}),
+        onEvent: (event) => { void dispatchReverseEvent(event); },
+      });
+      reverseWs.ready()
+        .then(() => log('反向 WS 已监听 ' + String(reverseCfg.host || '127.0.0.1') + ':' + reverseWs.port))
+        .catch((error) => log('反向 WS 监听失败：', error?.message ?? error));
+    } catch (error) { log('反向 WS 启动失败：', error?.message ?? error); }
+  }
 
   bot.onPrivateMessage(async (event) => {
     // 统一按字符串比较：网关可能把 id 序列化成 number/string 混用，
@@ -18009,10 +18238,10 @@ function reportSnowlumaHealth() {
 
   bot.on('open', () => {
     // 用实际连接地址（自愈后可能与 config 里的初值不同，别打印过期的那个）
-    const connectedUrl = bot.url ?? cfg.snowluma.wsUrl;
+    const connectedUrl = bot.url ?? resolveOneBotConfig(cfg).wsUrl;
     snowlumaHealth.connected = true;
     snowlumaHealth.everConnected = true;
-    log(`SnowLuma 已连接：${connectedUrl}`);
+    log(`${onebotPlatformLabel()} 已连接：${connectedUrl}`);
     notifySendChannelUp();
     // 无条件下重排一次主动机会（notifySendChannelUp 在没发过断线告警时会提前 return）。
     rescheduleProactiveAll('snowluma-connect');
@@ -18052,7 +18281,7 @@ function reportSnowlumaHealth() {
    */
   /**
    * 应用自愈结果：**HTTP token 与 WS token 是两个不同的值**。
-   *   - cfg.snowluma.accessToken → HTTP 调用（发语音、fetch_ptt_text、get_msg 等）与写回 config.json
+   *   - resolveOneBotConfig(cfg).token → HTTP 调用（发语音、fetch_ptt_text、get_msg 等）与写回 config.json
    *   - bot.accessToken          → WebSocket 连接（桥接的主链路，端口 3001）
    * 只修其中一个的话，桥接仍会以 1006 反复重连（实测踩过）。
    */
@@ -18070,27 +18299,28 @@ function reportSnowlumaHealth() {
     //     或者"我明明指向了 B 却一直在收 A 的消息"，很难归因；
     //   · 实测踩过：把 wsUrl 指向一个死端口想让它"别连"，启动后仍被改回真实端点并连上。
     // 关掉之后**只自愈 token**（换账号仍然能恢复），但绝不动 URL、也不写回 URL。
-    const followEndpoint = cfg.snowluma?.followDiscoveredEndpoint !== false;
-    const wsUrl = followEndpoint ? (r.wsUrl || cfg.snowluma.wsUrl) : cfg.snowluma.wsUrl;
+    const followEndpoint = resolveOneBotConfig(cfg).followDiscoveredEndpoint;
+    const wsUrl = followEndpoint ? (r.wsUrl || resolveOneBotConfig(cfg).wsUrl) : resolveOneBotConfig(cfg).wsUrl;
     const wsChanged = bot.accessToken !== wsToken || bot.url !== wsUrl;
     bot.accessToken = wsToken || undefined;
     // 端口也是 per-account 的（实测：换账号后 WS 从 3001 之类变到别的端口），
     // 只换 token 不换 URL 会一直 1006 重连。
     bot.url = wsUrl;
     if (wsChanged) log(`🔄 SnowLuma WS 连接已更新：${wsUrl}（token ${String(wsToken).slice(0, 4)}…）`);
-    if (cfg.snowluma.accessToken !== httpToken) {
-      log(`🔄 SnowLuma HTTP token 已更新（来源 ${r.source}）：${String(cfg.snowluma.accessToken).slice(0, 4)}… → ${String(httpToken).slice(0, 4)}…`);
-      cfg.snowluma.accessToken = httpToken;
+    if (resolveOneBotConfig(cfg).token !== httpToken) {
+      log(`🔄 SnowLuma HTTP token 已更新（来源 ${r.source}）：${String(resolveOneBotConfig(cfg).token).slice(0, 4)}… → ${String(httpToken).slice(0, 4)}…`);
+      if (cfg.onebot && typeof cfg.onebot === 'object') cfg.onebot.accessToken = httpToken;
+      else if (cfg.snowluma) cfg.snowluma.accessToken = httpToken;
     }
-    if (!followEndpoint && r.wsUrl && r.wsUrl !== cfg.snowluma.wsUrl) {
-      log(`   （已按 snowluma.followDiscoveredEndpoint=false 忽略发现到的端点 ${r.wsUrl}，继续用配置值 ${cfg.snowluma.wsUrl}）`);
+    if (!followEndpoint && r.wsUrl && r.wsUrl !== resolveOneBotConfig(cfg).wsUrl) {
+      log(`   （已按 snowluma.followDiscoveredEndpoint=false 忽略发现到的端点 ${r.wsUrl}，继续用配置值 ${resolveOneBotConfig(cfg).wsUrl}）`);
     }
     // 把确认可用的端点写回 config.json：下次启动直接就对了，不用再自愈一遍。
     // ⚠️ 必须在**改 cfg 之前**算出要写什么，但写文件时对照的是**文件里**的旧值 ——
     //    这里显式传 wsUrl，且不依赖 cfg 的内存值来判断"是否需要写"。
     // 关掉端点跟随时不写 URL：否则"我设了别处"这件事会被自愈持久化地抹掉。
-    const previousWsUrl = cfg.snowluma.wsUrl;
-    cfg.snowluma.wsUrl = wsUrl;
+    const previousWsUrl = resolveOneBotConfig(cfg).wsUrl;
+    setOneBotWsUrl(cfg, wsUrl);
     try {
       const w = persistSnowLumaEndpoint(path.join(ROOT, 'config.json'), {
         accessToken: httpToken,
@@ -18098,7 +18328,7 @@ function reportSnowlumaHealth() {
       });
       if (w.updated) log(`   已写回 config.json：${Object.keys(w.changed).join(' / ')}`);
       else log('   config.json 端点已是最新，无需改写');
-      if (!followEndpoint && previousWsUrl !== wsUrl) cfg.snowluma.wsUrl = previousWsUrl;
+      if (!followEndpoint && previousWsUrl !== wsUrl) setOneBotWsUrl(cfg, previousWsUrl);
     } catch (error) {
       log(`   ⚠️ 写回 config.json 失败：${error?.message ?? error}`);
     }
@@ -18113,7 +18343,7 @@ function reportSnowlumaHealth() {
   /** 只写文件、不动物件（连接已成功时用）。 */
   async function syncTokenToFile() {
     try {
-      const r = persistToken(path.join(ROOT, 'config.json'), cfg.snowluma.accessToken ?? '');
+      const r = persistToken(path.join(ROOT, 'config.json'), resolveOneBotConfig(cfg).token ?? '');
       // 只记「已写回」，不打印 token 片段：日志会被贴进 issue / 截图，
       // 前 4 个字符同样是凭据的一部分（CWE-532，见 PR #13）。
       if (r.updated) log('🔄 已把当前 token 写回 config.json');
@@ -18122,6 +18352,8 @@ function reportSnowlumaHealth() {
 
   let tokenHealAt = 0;
   async function healTokenIfStale(reason) {
+    // 2026-12-21：用 onebot 配置时不做 SnowLuma 专属的端点发现/token 自愈（避免盖掉别家端点）
+    if (cfg.onebot) return;
     const now = Date.now();
     if (now - tokenHealAt < 10000) return;   // 节流：close 事件会连续触发
     tokenHealAt = now;
@@ -18140,7 +18372,7 @@ function reportSnowlumaHealth() {
 
   bot.on('close', (info) => {
     snowlumaHealth.connected = false;
-    log(`SnowLuma 连接断开（code=${info?.code ?? '?'}），重连中…`);
+    log(`${onebotPlatformLabel()} 连接断开（code=${info?.code ?? '?'}），重连中…`);
     // 1006 在每次启动/短暂抖动都会出现，重连通常几百毫秒；先给 15 秒观察窗口，
     // 窗口内重连成功就不记 L2、不弹窗（2026-10-31：用户明明连着却收到“通道断开”）。
     snowlumaHealth.downReason = `SnowLuma 连接断开（code=${info?.code ?? '?'}）`;
@@ -18163,21 +18395,23 @@ function reportSnowlumaHealth() {
     const detail = error && typeof error === 'object'
       ? [error.code, error.message, error.reason, error.type].filter(Boolean).join(' | ') || JSON.stringify(error)
       : String(error ?? '');
-    log(`SnowLuma 错误：${detail || '(无详情)'}`);
+    log(`${onebotPlatformLabel()} 错误：${detail || '(无详情)'}`);
     void healTokenIfStale(`error ${detail}`.trim().slice(0, 200));
   });
 
   // SnowLuma 尚未就绪时不阻塞桥接启动：SDK 自带后台重连，DSH 侧照常连接。
-  bot.connect().catch((error) => {
-    // 说明为什么"第一次连不上"在这里几乎是**必然**的，避免用户把它当成故障：
-    // SnowLuma 的 **HTTP token（默认 3000）与 WS token（默认 3001）是两个不同的值**
-    // （实测：同一个账号，两者不同；config.json 只能存一个，存的是 HTTP 那个）。
-    // 所以 WS 首次连接通常会被拒 → close(1006) → 触发 token 自愈（重新发现 WS token）
-    // → 重连成功后才是「SnowLuma 已连接」。若 homeDir 没配/被移动/读不到 SnowLuma 的
-    // config/onebot_<QQ>.json，自愈就无从下手，这时才会一直连不上 —— 那种情况请查
-    // 日志里的「token 自愈失败」与 config.json 的 snowluma.homeDir。
-    log(`SnowLuma 首次连接未成功（将在后台自动重连并尝试自愈 WS token）: ${error?.message ?? error}`);
-  });
+  if (!useOneBot12) {
+    bot.connect().catch((error) => {
+      // 说明为什么"第一次连不上"在这里几乎是**必然**的，避免用户把它当成故障：
+      // SnowLuma 的 **HTTP token（默认 3000）与 WS token（默认 3001）是两个不同的值**
+      // （实测：同一个账号，两者不同；config.json 只能存一个，存的是 HTTP 那个）。
+      // 所以 WS 首次连接通常会被拒 → close(1006) → 触发 token 自愈（重新发现 WS token）
+      // → 重连成功后才是「SnowLuma 已连接」。若 homeDir 没配/被移动/读不到 SnowLuma 的
+      // config/onebot_<QQ>.json，自愈就无从下手，这时才会一直连不上 —— 那种情况请查
+      // 日志里的「token 自愈失败」与 config.json 的 snowluma.homeDir。
+      log(`${onebotPlatformLabel()} 首次连接未成功（将在后台自动重连${cfg.onebot ? '' : '并尝试自愈 WS token'}）: ${error?.message ?? error}`);
+    });
+  }
   log('桥接已启动。按 Ctrl+C 退出。');
   // 预热表情库：启动时同步一次 QQ 收藏表情，失败不阻塞（AI 首次调用工具时还会再试）。
   if (cfg.socialV2?.sticker?.enabled !== false) {

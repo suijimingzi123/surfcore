@@ -14,15 +14,18 @@
  * 用法：node scripts/qq-raw-export.mjs [--dry]
  */
 import fs from 'node:fs'
+import { fileURLToPath } from 'node:url'
+import { characterMemoryFiles } from '../src/platform/character-store.js';
 import path from 'node:path'
 import os from 'node:os'
 
 const DRY = process.argv.includes('--dry')
 const HOME = process.env.USERPROFILE || os.homedir()
-const REPO_DIR = process.env.SURFCORE_REPO || 'D:\\dafeiyu-code\\default-workspace\\surfcore-main'
+const REPO_DIR = process.env.SURFCORE_REPO || path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..')
 const DSH_HOME = process.env.DSH_HOME || path.join(HOME, '.dsh')
-const MEM_DIR = process.env.QQ_MEM_DIR || path.join(DSH_HOME, 'surfcore', 'characters', 'char-mvtlbkwp', 'memory')
-const OUT = process.env.QQ_RAW_OUT || 'D:\\大肥鱼记忆\\QQ'
+const MEM_DIR = process.env.QQ_MEM_DIR || characterMemoryFiles({ env: { ...process.env, DSH_HOME } }).dir
+const MEMORY_ROOT = process.env.SURFCORE_MEMORY_ROOT || (fs.existsSync('D:\\大肥鱼记忆') ? 'D:\\大肥鱼记忆' : path.join(HOME, '大肥鱼记忆'));
+const OUT = process.env.QQ_RAW_OUT || path.join(MEMORY_ROOT, 'QQ')
 const MAX_DAYS = Number(process.env.QQ_RAW_DAYS ?? 30)
 
 const INBOX_FILES = [
@@ -69,7 +72,7 @@ for (const file of INBOX_FILES) {
 // 为什么要这份：related-archive 一直在跑（计划任务 SurfCore-相关消息采集），
 // 但它的输出在仓库的 state/related/ 下，而检索工具（src/memory-archive.js 的 LAYOUT）
 // 只扫 <记忆根>\，两边没接上 → 她的原文一直存着却搜不到。
-const RELATED_DIR = process.env.QQ_RELATED_DIR || path.join('D:\\大肥鱼记忆', 'QQ', '_原文')
+const RELATED_DIR = process.env.QQ_RELATED_DIR || path.join(MEMORY_ROOT, 'QQ', '_原文')
 const relatedByDay = new Map()
 try {
   for (const name of fs.readdirSync(RELATED_DIR)) {

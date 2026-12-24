@@ -69,7 +69,7 @@ export function checkAppDir(target, { protectedPaths = [], allowNonEmpty = false
     return {
       ok: false, abs, code: 'pet.path-no-drive',
       reason: `「${raw}」缺少盘符（会装到当前盘 ${abs}）`,
-      hint: 'Windows 请填 C:\dshwork\pet 这种带盘符的完整路径',
+      hint: 'Windows 请填 C:\\dshwork\\pet 这种带盘符的完整路径',
     };
   }
   if (path.parse(abs).root === abs) return { ok: false, abs, reason: '不能是磁盘根目录' };

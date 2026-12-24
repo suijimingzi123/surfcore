@@ -25,7 +25,7 @@ export function loadRelationships(baseDir) {
   try {
     const raw = fs.readFileSync(relationshipsPath(baseDir), 'utf8');
     const data = JSON.parse(raw);
-    return { version: 1, updatedAt: data.updatedAt ?? '', relations: Array.isArray(data.relations) ? data.relations : [] };
+    return { version: 1, updatedAt: data.updatedAt ?? '', config: (data.config && typeof data.config === 'object') ? data.config : undefined, relations: Array.isArray(data.relations) ? data.relations : [] };
   } catch {
     return { ...EMPTY, relations: [] };
   }
@@ -33,7 +33,7 @@ export function loadRelationships(baseDir) {
 
 export function saveRelationships(baseDir, data, now = Date.now()) {
   fs.mkdirSync(baseDir, { recursive: true });
-  const out = { version: 1, updatedAt: new Date(now).toISOString(), relations: data.relations ?? [] };
+  const out = { version: 1, updatedAt: new Date(now).toISOString(), ...(data.config && typeof data.config === 'object' ? { config: data.config } : {}), relations: data.relations ?? [] };
   fs.writeFileSync(relationshipsPath(baseDir), JSON.stringify(out, null, 2) + '\n', 'utf8');
   return out;
 }
@@ -55,7 +55,7 @@ export function ensureRelation(data, { personId, name = '', platform = 'qq', now
 /** 记一次互动（写回 data）。 */
 export function applyInteraction(data, { personId, name, platform, signal, now = Date.now() }) {
   const rel = ensureRelation(data, { personId, name, platform, now });
-  const next = recordInteraction(rel, signal ?? {}, now);
+    const next = recordInteraction(rel, signal ?? {}, now, data.config?.relationship ?? {});
   data.relations = data.relations.map((r) => (r.personId === next.personId ? next : r));
   return next;
 }

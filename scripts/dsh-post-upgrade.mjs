@@ -15,6 +15,7 @@
  */
 
 import fs from 'node:fs';
+import { characterMemoryFiles } from '../src/platform/character-store.js';
 import path from 'node:path';
 import { execFileSync } from 'node:child_process';
 
@@ -68,7 +69,7 @@ try {
 
 // 5) 记忆卡
 try {
-  const cardPath = path.join(DSH_HOME, 'surfcore', 'characters', 'char-mvtlbkwp', 'memory', 'memory-card.json');
+  const cardPath = characterMemoryFiles({ env: { ...process.env, DSH_HOME } }).card;
   const card = JSON.parse(fs.readFileSync(cardPath, 'utf8').replace(/^\uFEFF/, ''));
   const n = Array.isArray(card.records) ? card.records.length : 0;
   if (n > 0) ok('记忆卡可读（' + n + ' 条）');

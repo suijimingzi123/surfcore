@@ -23,6 +23,7 @@
  *   node scripts/related-archive.mjs --chat group:123456789 --limit 50
  */
 import fs from 'node:fs';
+import os from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 
@@ -34,7 +35,7 @@ const STATE_DIR = path.join(ROOT, 'state');
  * 于是"原文一直在采、她去文件夹翻却翻不到"，11-21 起彻底断了。
  * 现在主存储跟记忆放一起，`.md` 视图由 `scripts/qq-raw-export.mjs` 从同一份 jsonl 生成。
  */
-const ARCHIVE_ROOT = process.env.QQ_ARCHIVE_ROOT || 'D:\\大肥鱼记忆';
+const ARCHIVE_ROOT = process.env.QQ_ARCHIVE_ROOT || (fs.existsSync('D:\\大肥鱼记忆') ? 'D:\\大肥鱼记忆' : path.join(os.homedir(), '大肥鱼记忆'));
 // 2026-11-22 主人要求：QQ 的全部记忆都在 `大肥鱼记忆\QQ` 里，所以原文也搬进去。
 const RELATED_DIR = process.env.QQ_RELATED_DIR || path.join(ARCHIVE_ROOT, 'QQ', '_原文');
 const LEGACY_DIR = path.join(STATE_DIR, 'related');   // 老位置：只读兜底，不再写入

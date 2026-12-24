@@ -7,15 +7,17 @@
  * 用法：node scripts/run-maintenance-now.mjs [--dry]
  */
 import fs from 'node:fs';
+import { surfcoreHome } from '../src/platform/paths.js';
+import { characterMemoryFiles } from '../src/platform/character-store.js';
 import path from 'node:path';
 
 const REPO = path.resolve(path.dirname(new URL(import.meta.url).pathname.replace(/^\/([A-Za-z]:)/, '$1')), '..');
 const lib = await import(`file:///${path.join(REPO, 'plugins', 'surfcore', 'lib', 'memory-card.js').replace(/\\/g, '/')}`);
 
-const PROMPT = path.join(process.env.USERPROFILE, '.dsh', 'surfcore', 'characters', 'char-mvtlbkwp', 'memory', 'memory-card-prompt-qq.md');
+const PROMPT = characterMemoryFiles().promptQq;
 const before = fs.existsSync(PROMPT) ? { mtime: fs.statSync(PROMPT).mtimeMs, size: fs.statSync(PROMPT).size } : null;
 
-const cfg = JSON.parse(fs.readFileSync(path.join(process.env.USERPROFILE, '.dsh', 'surfcore', 'config.json'), 'utf8'));
+const cfg = JSON.parse(fs.readFileSync(path.join(surfcoreHome(), 'config.json'), 'utf8'));
 console.log('配置里的开关：memoryCard.layered =', JSON.stringify(cfg.memoryCard?.layered ?? null));
 
 const r = await lib.runMemoryCardMaintenance({});

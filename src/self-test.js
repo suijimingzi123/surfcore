@@ -13,6 +13,7 @@ import os from 'node:os';
 import path from 'node:path';
 import fs from 'node:fs';
 import { NodeApiClient, unwrap, createTurnCollector, discoverDshLaunchToken } from './dsh-client.js';
+import { discoverDshBaseUrl, probeDshBaseUrl } from './dsh-port.js';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const ROOT = path.resolve(__dirname, '..');
@@ -39,16 +40,23 @@ async function cleanupSelfTestSession() {
 }
 
 async function main() {
-  const baseUrl = process.argv[2] ?? 'http://127.0.0.1:3080';
   let auth;
+  let cfg = {};
   try {
-    const cfg = JSON.parse(fs.readFileSync(path.join(ROOT, 'config.json'), 'utf8'));
+    cfg = JSON.parse(fs.readFileSync(path.join(ROOT, 'config.json'), 'utf8'));
     auth = {
       token: cfg.dsh?.authToken || discoverDshLaunchToken(),
       header: cfg.dsh?.authHeader,
       prefix: cfg.dsh?.authPrefix
     };
   } catch {}
+  let baseUrl = String(process.argv[2] ?? process.env.DSH_WEB_URL ?? '').trim();
+  if (!baseUrl) {
+    for (const cand of [cfg.dsh?.baseUrl, 'http://127.0.0.1:3080']) {
+      if (cand && await probeDshBaseUrl(cand).catch(() => false)) { baseUrl = String(cand); break; }
+    }
+  }
+  if (!baseUrl) baseUrl = (await discoverDshBaseUrl().catch(() => null)) || String(cfg.dsh?.baseUrl || 'http://127.0.0.1:3080');
   const api = new NodeApiClient(baseUrl, undefined, auth);
   selfTestApi = api;
   const promptText = process.argv[3] ?? '只回复两个字：收到';

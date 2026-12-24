@@ -1,3 +1,18 @@
+## 1.1.0 (2026-12-24)
+
+- 说明：v1.0.2 发布后曾把三篇私人设想文档误推到 main，随后已从 main 撤回（v1.0.2 的 tag 不含它们）；以后私人设想不入仓库。
+- DSH 0.3.0-rc.4 兼容确认：插件正常激活（无被拒/跳过），插件与桥接测试通过
+- DSH 0.3.0-rc.4 模型目录接口变更：优先调用 models.catalog，回退旧 session.modelCatalog / session.models（跟随默认模型恢复）
+- 平台通用性：
+  - OneBot11 通用配置 config.onebot（旧 snowluma 配置继续兼容）：正向/反向 WS 收事件；文本、通知等全部发送走标准 HTTP；设置页 OneBot 分组；SnowLuma 专属启动/体检守卫
+  - OneBot12：adapter、事件/发送、get_file 媒体、昵称补全、反向 WS、设置页分组；目前仅本地假服务验证，真实平台未验证
+  - 非 SnowLuma 平台不再被写 snowluma token；日志与恢复提示按平台显示；收藏表情同步优雅降级
+  - 真机：LuckyLillia 备用号完成完整 bridge E2E（真实 QQ 消息 → 记忆/人格/回复），并回归了 HTTP 发送
+- 跨系统修补（未实机）：DSH 端口发现（Linux /proc、macOS lsof）、node 查找（PATH/常见路径）、更新器解压（Windows PowerShell / macOS+Linux unzip）、macOS 控制台端口探测
+- 记忆：注意力显性特征拆成 7 个「基础能力 + 配方」；关系权重/教训/前瞻配方可由数据覆盖（默认不变）
+- 真实数据检查：framework 7/7、self-test、privacy-scan 0、memory parity；修分层检查阈值、parity 接收箱、self-test 自动探测 DSH
+- 修复：Windows 8.3 短路径导致组件更新不识别 git 工作区；ownerQQ 类型不一致；pet 路径提示反斜杠丢失；插件测试卡住/过时断言
+
 ## 1.0.2 (2026-12-17)
 
 - 精简(slim)：`knife-admin slim --days=N`（默认 dry-run，写前快照，原文进全量档案）；见 docs/PRUNING-DESIGN.md

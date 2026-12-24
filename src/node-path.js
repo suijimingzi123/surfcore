@@ -25,14 +25,22 @@ export function findNodeExe({
   programFiles = 'C:\\Program Files\\nodejs\\node.exe',
 } = {}) {
   const exeDir = path.dirname(String(execPath || process.execPath));
+  const pathDirs = String(env.PATH ?? env.Path ?? '').split(path.delimiter).filter(Boolean);
+  const nodeName = process.platform === 'win32' ? 'node.exe' : 'node';
   const candidates = [
     env.DSH_NODE,
     // DSH Desktop 安装目录布局（PR #3）；Windows 和类 Unix 各一份，按存在性选。
     path.join(exeDir, 'resources', 'runtime', 'primary-runtime', 'dependencies', 'node', 'bin', 'node.exe'),
     path.join(exeDir, 'resources', 'runtime', 'primary-runtime', 'dependencies', 'node', 'bin', 'node'),
+    ...pathDirs.map((dir) => path.join(dir, nodeName)),
+    '/usr/local/bin/node',
+    '/opt/homebrew/bin/node',
+    '/usr/bin/node',
     // 旧的用户缓存布局。
     path.join(dshHome, 'dsh-runtimes', 'dsh-primary-runtime', 'dependencies', 'node', 'bin', 'node.exe'),
+    path.join(dshHome, 'dsh-runtimes', 'dsh-primary-runtime', 'dependencies', 'node', 'bin', 'node'),
     path.join(home, '.dsh', 'dsh-runtimes', 'dsh-primary-runtime', 'dependencies', 'node', 'bin', 'node.exe'),
+    path.join(home, '.dsh', 'dsh-runtimes', 'dsh-primary-runtime', 'dependencies', 'node', 'bin', 'node'),
     programFiles,
   ];
   for (const candidate of [...new Set(candidates.filter(Boolean))]) {

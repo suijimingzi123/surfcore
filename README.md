@@ -7,7 +7,7 @@
 
 | | |
 | --- | --- |
-| 版本 | `1.0.2` |
+| 版本 | `1.1.0` |
 | 目标 DSH | `0.2.1-rc.2 或更新（rc.3 已能安装，功能未完整回归）`（`npm run verify:adaptation` 可逐项复核） |
 | 平台 | Windows（沙箱 ACL / SnowLuma / 启动脚本都与它绑定） |
 | 许可 | MIT（SnowLuma 是第三方专有运行时，**不随本仓库分发**） |
@@ -359,6 +359,8 @@ node scripts/knife-admin.mjs slim --days=30 --apply  # 真执行：写前自动�
 | 10 | [SUBSYSTEM-PET.md](docs/guides/SUBSYSTEM-PET.md) | 904 | 桌宠全链路 |
 | 11 | [SUBSYSTEM-BILI.md](docs/guides/SUBSYSTEM-BILI.md) | 981 | B站 34 命令 / 23 库 |
 | 12 | [AGENT-TOOLS-AND-PRESETS.md](docs/guides/AGENT-TOOLS-AND-PRESETS.md) | 233 | 39 个工具、守卫、两代 preset |
+| 13 | [HOW-IT-GROWS.md](docs/guides/HOW-IT-GROWS.md) | 人话版 | **给别人的 DSH**：怎么向不懂代码的用户解释改动/请求同意 |
+| 14 | [MEMORY-FRAMEWORK.md](docs/MEMORY-FRAMEWORK.md) | 框架 | 记忆/注意力分区扩展：摩天大楼 + 空中廊道 |
 
 其它：DSH 装配 [DSH_SETUP.md](docs/guides/DSH_SETUP.md) · 安全基线 [SECURITY_BASELINE.md](docs/guides/SECURITY_BASELINE.md) ·
 踩坑 [PITFALLS.md](docs/PITFALLS.md) · 风险台账 [RISK_REGISTER.md](docs/RISK_REGISTER.md) · 全部索引 [docs/README.md](docs/README.md)。

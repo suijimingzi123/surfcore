@@ -100,8 +100,21 @@ export function createNarrativeProvider(deps) {
 }
 
 /** 默认目录（与记忆卡一致），供 provider 自己读文件时用。 */
-export function defaultMemoryDir() {
-  return path.join(os.homedir(), '.dsh', 'surfcore', 'characters', 'char-mvtlbkwp', 'memory');
+export function defaultMemoryDir({ env = process.env, home = os.homedir() } = {}) {
+  if (env.SURFCORE_MEMORY_DIR) return path.resolve(env.SURFCORE_MEMORY_DIR);
+  if (env.MEMORY_DIR) return path.resolve(env.MEMORY_DIR);
+  const base = env.DSH_HOME ? path.resolve(env.DSH_HOME) : path.join(home, '.dsh');
+  const chars = path.join(base, 'surfcore', 'characters');
+  try {
+    const dirs = fs.readdirSync(chars, { withFileTypes: true })
+      .filter((d) => d.isDirectory() && d.name.startsWith('char-'))
+      .map((d) => path.join(chars, d.name));
+    const want = env.SURFCORE_CHARACTER || env.SURFCORE_CHARACTER_ID;
+    if (want) return path.join(chars, String(want), 'memory');
+    const withCard = dirs.filter((d) => fs.existsSync(path.join(d, 'memory', 'memory-card.json')));
+    if (withCard.length === 1) return path.join(withCard[0], 'memory');
+  } catch {}
+  return path.join(chars, 'default', 'memory');
 }
 
 /** 便捷：目录里有没有记忆卡（防止在错误目录上"看起来没记忆"）。 */

@@ -6,6 +6,8 @@ import vm from 'node:vm';
 import { test } from 'node:test';
 import { z } from 'zod';
 import { EMOTION_LABELS } from '../src/sticker-semantics.js';
+import * as onebotPort from '../src/platform/onebot-client.js';
+import * as adapterPort from '../src/platform/adapter-registry.js';
 
 function loadWebTools({ safeFetch, webSearch }) {
   const tools = new Map();
@@ -100,6 +102,7 @@ function loadSnowlumaTools(fetchImpl, fixtureConfig = null, httpImpl = null) {
     },
   };
   vm.runInNewContext(source, {
+    ...onebotPort, ...adapterPort,
     McpServer,
     StdioServerTransport: class {},
     z,

@@ -96,6 +96,12 @@ export async function gitAvailable() {
   return probe.ok ? probe.stdout.trim() : '';
 }
 
+/** Windows 8.3 短路径 vs git 长路径：统一 realpath 后再比较。 */
+function canonPathLower(p) {
+  try { return path.resolve(fs.realpathSync.native ? fs.realpathSync.native(p) : fs.realpathSync(p)).toLowerCase(); }
+  catch { return path.resolve(String(p ?? '')).toLowerCase(); }
+}
+
 /** 路径必须是"存在的目录"才往下问；不做任何拼接，避免把参数拼成 shell。 */
 function normalizeDir(dir) {
   const raw = String(dir ?? '').trim();
@@ -608,8 +614,9 @@ export async function inspectComponent(component, opts = {}) {
   if (dir) {
     const inside = await runGit(['-C', dir, 'rev-parse', '--is-inside-work-tree']);
     const top = inside.ok ? await runGit(['-C', dir, 'rev-parse', '--show-toplevel']) : { ok: false };
+    // Windows 8.3 短路径（ADMINI~1）vs git 返回的长路径：用 realpath 规范化后再比
     const isOwnRepo = inside.ok && inside.stdout.trim() === 'true'
-      && top.ok && path.resolve(top.stdout.trim()).toLowerCase() === path.resolve(dir).toLowerCase();
+      && top.ok && canonPathLower(top.stdout.trim()) === canonPathLower(dir);
     if (isOwnRepo) return inspectGitComponent(component, opts);
   }
   if (component?.versionUrl) return inspectReleaseComponent(component, opts);
@@ -657,8 +664,8 @@ export async function inspectGitComponent(component, { fetch = true } = {}) {
   // ⚠️ 子目录在某个仓库里时 rev-parse 也会返回 true（语音包在 <repo>/state/voice-packs 下就会命中），
   // 必须要求“仓库根就是这个目录”，否则会把语音包当成本体仓库、显示同样的提交列表（2026-10-28 反馈）。
   const top = await runGit(['-C', dir, 'rev-parse', '--show-toplevel']);
-  const topDir = top.ok ? path.resolve(top.stdout.trim()) : '';
-  if (!topDir || topDir.toLowerCase() !== path.resolve(dir).toLowerCase()) {
+  const topDir = top.ok ? top.stdout.trim() : '';
+  if (!topDir || !dir || canonPathLower(topDir) !== canonPathLower(dir)) {
     return { ...base, available: false, reason: '目录在别的 git 仓库里（不是它自己的仓库），改用版本/提交比对' };
   }
   const remoteUrl = await runGit(['-C', dir, 'remote', 'get-url', 'origin']);
@@ -882,6 +889,15 @@ function hasZipEocd(file) {
 }
 
 /** 清单里的 file/files → 当前平台那一个。 */
+/** ZIP 解压命令：Windows 用 PowerShell Expand-Archive；macOS/Linux 用 unzip。 */
+export function zipExtractCommand(platform, zipFile, dest) {
+  if (platform === 'win32') {
+    const q = (s) => String(s).replace(/'/g, "''");
+    return { command: 'powershell', args: ['-NoProfile', '-Command', "Expand-Archive -LiteralPath '" + q(zipFile) + "' -DestinationPath '" + q(dest) + "' -Force"] };
+  }
+  return { command: 'unzip', args: ['-q', '-o', String(zipFile), '-d', String(dest)] };
+}
+
 function pickReleaseAsset(manifest) {
   const list = Array.isArray(manifest?.files) ? manifest.files : (manifest?.file ? [manifest.file] : []);
   if (!list.length) return null;
@@ -1544,8 +1560,8 @@ export function createUpdatesService({ stateDir, components, blockedReason = () 
       downloadProgress = { ...(downloadProgress ?? {}), active: false, phase: 'extract' };
       try {
         await new Promise((resolve, reject) => {
-          execFile('powershell', ['-NoProfile', '-Command',
-            `Expand-Archive -LiteralPath '${zipFile}' -DestinationPath '${stagingRoot}' -Force`],
+          const extract = zipExtractCommand(process.platform, zipFile, stagingRoot);
+          execFile(extract.command, extract.args,
           { windowsHide: true, timeout: 120_000 }, (error) => (error ? reject(error) : resolve()));
         });
       } catch (error) {

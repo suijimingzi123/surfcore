@@ -13,11 +13,12 @@
  *   4) 夜刀会把多少条判成久不使用
  */
 import fs from 'node:fs';
+import { characterMemoryFiles } from '../src/platform/character-store.js';
 import os from 'node:os';
 import path from 'node:path';
 
 const REPO = path.resolve(path.dirname(new URL(import.meta.url).pathname.replace(/^\/([A-Za-z]:)/, '$1')), '..');
-const CARD = path.join(os.homedir(), '.dsh', 'surfcore', 'characters', 'char-mvtlbkwp', 'memory', 'memory-card.json');
+const CARD = characterMemoryFiles().card;
 
 const { renderLayeredPrompt } = await import('file:///' + path.join(REPO, 'memory-core', 'memory-prompt-layered.js').replace(/\\/g, '/'));
 const { markDormant } = await import('file:///' + path.join(REPO, 'memory-core', 'knife.js').replace(/\\/g, '/'));

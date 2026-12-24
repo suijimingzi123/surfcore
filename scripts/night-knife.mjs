@@ -20,13 +20,14 @@
  *   node scripts/night-knife.mjs --trim-chat --apply  # 连带裁最近聊天记录
  */
 import fs from 'node:fs';
+import { characterMemoryFiles } from '../src/platform/character-store.js';
 import os from 'node:os';
 import path from 'node:path';
 import * as library from '../src/library.js';
 import * as knife from '../src/memory/knife.js';
 
 const REPO = path.resolve(path.dirname(new URL(import.meta.url).pathname.replace(/^\/([A-Za-z]:)/, '$1')), '..');
-const MEM_DIR = path.join(os.homedir(), '.dsh', 'surfcore', 'characters', 'char-mvtlbkwp', 'memory');
+const MEM_DIR = characterMemoryFiles().dir;
 
 // 路径可被环境变量覆盖：测试用临时目录，绝不碰真实文件
 const OUT_DIR = process.env.NIGHT_KNIFE_OUT || path.join(REPO, 'state');

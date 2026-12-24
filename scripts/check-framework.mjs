@@ -8,11 +8,12 @@
  * 退出码：0 全绿；2 有红项
  */
 import fs from 'node:fs';
+import { characterMemoryFiles } from '../src/platform/character-store.js';
 import os from 'node:os';
 import path from 'node:path';
 
 const REPO = path.resolve(path.dirname(new URL(import.meta.url).pathname.replace(/^\/([A-Za-z]:)/, '$1')), '..');
-const MEM = path.join(os.homedir(), '.dsh', 'surfcore', 'characters', 'char-mvtlbkwp', 'memory');
+const MEM = characterMemoryFiles().dir;
 const STATE = path.join(REPO, 'state');
 
 const rows = [];
@@ -50,7 +51,8 @@ const exists = (p) => fs.existsSync(p);
   const t = exists(p) ? fs.readFileSync(p, 'utf8') : '';
   const layered = /索引 \+ 命中|我会的本事/.test(t);
   const chars = t.trim().length;
-  add('③ 分层注入（格式 / 字数 ≤600）', layered && chars > 0 && chars <= 600, `分层=${layered}，${chars} 字`);
+  // 分层注入的硬软上限：600 目标 × 1.5 = 900（memory-prompt-layered 的 softCap）
+  add('③ 分层注入（格式 / 字数 ≤900 软上限）', layered && chars > 0 && chars <= 900, `分层=${layered}，${chars} 字`);
 }
 
 // ④ 场景切换：能判出 game/chat，且自带理由

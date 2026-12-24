@@ -18,6 +18,7 @@
  *   node scripts/backfill-memory-fields.mjs --apply
  */
 import fs from 'node:fs';
+import { characterMemoryFiles } from '../src/platform/character-store.js';
 import os from 'node:os';
 import path from 'node:path';
 
@@ -26,7 +27,7 @@ const APPLY = process.argv.includes('--apply');
 const RECHECK = process.argv.includes('--recheck');
 const cardPath = process.argv.includes('--card')
   ? process.argv[process.argv.indexOf('--card') + 1]
-  : path.join(os.homedir(), '.dsh', 'surfcore', 'characters', 'char-mvtlbkwp', 'memory', 'memory-card.json');
+  : characterMemoryFiles().card;
 
 const FACT_RE = /(生日是|住在.{0,8}(楼|城|小区|附近|市|县)|忌口|养了.{1,6}(猫|狗|鱼|鸟)|名字叫|不吃(香菜|辣|葱|蒜|牛肉|猪肉))/;
 const looksFact = (s) => { const x = String(s ?? '').trim(); if (x.length < 8 || x.length > 48) return false; if (/[?？]|吗|呢|吧|啊|啦|哈|你|您|我是说|我说|那|这/.test(x)) return false; return FACT_RE.test(x); };

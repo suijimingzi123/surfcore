@@ -19,7 +19,7 @@ export function detectSignal(text) {
 export function applyChatToRelationship(data, { personId, name = '', platform = 'qq', text = '', now = Date.now() } = {}) {
   const rel = ensureRelation(data, { personId, name, platform, now });
   const type = detectSignal(text);
-  const next = type ? { ...recordInteraction(rel, { type }, now) } : rel;
+  const next = type ? { ...recordInteraction(rel, { type }, now, data.config?.relationship ?? {}) } : rel;
   next.lastInteractionAt = now;
   next.tier = relationTier(next);   // 永远重算，不信旧字段
   const idx = (data.relations ?? []).findIndex((r) => r.personId === next.personId);

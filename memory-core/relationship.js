@@ -42,6 +42,9 @@ export const SIGNAL_WEIGHTS = {
   boundaryViolation: -10,// 越界（碰了明确不想聊的）
 };
 
+/** 信任变化（可由 data.config.relationship.trust 覆盖）。 */
+export const TRUST_DELTAS = { conflict: -4, repaired: 3, boundaryViolation: -8, positiveRate: 0.5 };
+
 export function clamp(n, lo = 0, hi = 100) {
   const x = Number(n);
   if (!Number.isFinite(x)) return lo;
@@ -82,16 +85,18 @@ export function relationTier(relation) {
 }
 
 /** 记录一次互动并更新关系。返回新对象（不修改入参）。 */
-export function recordInteraction(relation, signal = {}, now = Date.now()) {
+export function recordInteraction(relation, signal = {}, now = Date.now(), recipe = {}) {
   const rel = { ...relation };
   const type = String(signal.type ?? '');
-  const weight = signal.weight ?? SIGNAL_WEIGHTS[type] ?? 0;
+  const weights = recipe.weights && typeof recipe.weights === 'object' ? { ...SIGNAL_WEIGHTS, ...recipe.weights } : SIGNAL_WEIGHTS;
+  const trust = recipe.trust && typeof recipe.trust === 'object' ? { ...TRUST_DELTAS, ...recipe.trust } : TRUST_DELTAS;
+  const weight = signal.weight ?? weights[type] ?? 0;
   const depth = clamp(signal.depth ?? 1, 1, 5);
 
   // 披露：深度越大，升温越多；且受"互惠"影响（对方先说自己，才更容易信任）
   const gain = type === 'selfDisclosure' ? weight * (0.6 + depth * 0.4) : weight;
   rel.intimacy = clamp((rel.intimacy ?? 0) + gain);
-  rel.trust = clamp((rel.trust ?? 0) + (type === 'conflict' ? -4 : type === 'repaired' ? 3 : type === 'boundaryViolation' ? -8 : Math.max(0, gain) * 0.5));
+  rel.trust = clamp((rel.trust ?? 0) + (type === 'conflict' ? trust.conflict : type === 'repaired' ? trust.repaired : type === 'boundaryViolation' ? trust.boundaryViolation : Math.max(0, gain) * trust.positiveRate));
 
   if (type === 'selfDisclosure') {
     rel.disclosure = {

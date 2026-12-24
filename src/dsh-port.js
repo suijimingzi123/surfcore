@@ -12,9 +12,58 @@
 //
 // 平台：Windows 走 netstat + tasklist；其他平台只做 HTTP 探活（不枚举进程）。
 import { execSync } from 'node:child_process';
+import fs from 'node:fs';
+
+/** 列出「某个进程在 127.0.0.1 上监听的端口」。 */
+/** 解析 /proc/net/tcp(6) 文本：只返回 LISTEN 的回环/通配地址端口（含 inode）。纯函数，便于测试。 */
+export function parseProcNetTcp(text) {
+  const out = [];
+  for (const line of String(text ?? '').split(/\r?\n/)) {
+    const cols = line.trim().split(/\s+/);
+    if (cols.length < 10) continue;
+    if (String(cols[3] ?? '').toUpperCase() !== '0A') continue;
+    const [addr, portHex] = String(cols[1] ?? '').toLowerCase().split(':');
+    if (!addr || !portHex) continue;
+    const loopback = addr === '0100007f' || addr === '00000000'
+      || addr === '00000000000000000000000001000000' || addr === '00000000000000000000000000000000';
+    if (!loopback) continue;
+    const port = parseInt(portHex, 16);
+    if (!Number.isInteger(port) || port <= 0 || port > 65535) continue;
+    out.push({ port, inode: String(cols[9] ?? '') });
+  }
+  return [...new Map(out.map((r) => [r.port, r])).values()];
+}
+
+function listeningLoopbackPortsLinux() {
+  const rows = [];
+  for (const file of ['/proc/net/tcp', '/proc/net/tcp6']) {
+    try { rows.push(...parseProcNetTcp(fs.readFileSync(file, 'utf8'))); } catch {}
+  }
+  return [...new Map(rows.map((r) => [r.port, r])).values()];
+}
+
+function listeningLoopbackPortsDarwin() {
+  try {
+    const out = execSync('lsof -nP -iTCP -sTCP:LISTEN', { encoding: 'utf8', stdio: ['ignore', 'pipe', 'ignore'] });
+    const rows = [];
+    for (const line of out.split(/\r?\n/)) {
+      if (!line.trim()) continue;
+      const cols = line.trim().split(/\s+/);
+      if (cols.length < 9) continue;
+      const name = cols.slice(8).join(' ');
+      const m = name.match(/^(?:127\.0\.0\.1|\[::1\]|\*|0\.0\.0\.0):(\d+)\b/);
+      if (!m) continue;
+      const port = Number(m[1]);
+      if (Number.isInteger(port) && port > 0 && port < 65536) rows.push({ port, pid: String(cols[1] ?? ''), name: cols[0] });
+    }
+    return [...new Map(rows.map((r) => [r.port, r])).values()];
+  } catch { return []; }
+}
 
 /** 列出「某个进程在 127.0.0.1 上监听的端口」。 */
 export function listeningLoopbackPorts() {
+  if (process.platform === 'linux') return listeningLoopbackPortsLinux();
+  if (process.platform === 'darwin') return listeningLoopbackPortsDarwin();
   let out = '';
   try {
     out = execSync('netstat -ano -p TCP', { encoding: 'utf8', windowsHide: true });
@@ -31,6 +80,38 @@ export function listeningLoopbackPorts() {
     rows.push({ port: Number(local.split(':').pop()), pid });
   }
   return rows;
+}
+
+function linuxCommandLabel(pid) {
+  try {
+    const comm = fs.readFileSync(`/proc/${pid}/comm`, 'utf8').trim();
+    const cmd = fs.readFileSync(`/proc/${pid}/cmdline`, 'utf8').replace(/\0/g, ' ').trim();
+    return (comm + ' ' + cmd).trim();
+  } catch { return ''; }
+}
+
+/** 在 Linux 上把 socket inode 映射到进程命令行（只查需要的 inode）。 */
+function linuxSocketOwners(inodes) {
+  const want = new Set((inodes ?? []).filter(Boolean));
+  const owners = new Map();
+  if (!want.size) return owners;
+  let pids = [];
+  try { pids = fs.readdirSync('/proc').filter((x) => /^\d+$/.test(x)); } catch { return owners; }
+  for (const pid of pids) {
+    let fds = [];
+    try { fds = fs.readdirSync(`/proc/${pid}/fd`); } catch { continue; }
+    let label = null;
+    for (const fd of fds) {
+      try {
+        const link = fs.readlinkSync(`/proc/${pid}/fd/${fd}`);
+        const m = link.match(/^socket:\[(\d+)\]$/);
+        if (!m || !want.has(m[1])) continue;
+        if (label === null) label = linuxCommandLabel(pid);
+        owners.set(m[1], label);
+      } catch {}
+    }
+  }
+  return owners;
 }
 
 function processNames() {
@@ -52,12 +133,22 @@ export async function looksLikeDsh(port, timeoutMs = 1500) {
 
 /** 枚举本机正在监听的 DSH，返回 `http://127.0.0.1:<port>`；找不到返回 null。 */
 export async function discoverDshBaseUrl() {
-  if (process.platform !== 'win32') return null;
-  const names = processNames();
-  const candidates = listeningLoopbackPorts()
-    .filter(({ pid }) => /harness|dsh/i.test(names.get(pid) ?? ''))
-    .map(({ port }) => port)
-    .filter((port, i, all) => all.indexOf(port) === i);
+  let ports = [];
+  if (process.platform === 'linux') {
+    const rows = listeningLoopbackPortsLinux();
+    const owners = linuxSocketOwners(rows.map((r) => r.inode));
+    ports = rows.filter((r) => /dsh|harness|deepseek/i.test(owners.get(r.inode) ?? '')).map((r) => r.port);
+  } else if (process.platform === 'darwin') {
+    ports = listeningLoopbackPortsDarwin()
+      .filter((r) => /dsh|harness|deepseek/i.test(String(r.name ?? '')))
+      .map((r) => r.port);
+  } else if (process.platform === 'win32') {
+    const names = processNames();
+    ports = listeningLoopbackPorts()
+      .filter(({ pid }) => /harness|dsh/i.test(names.get(pid) ?? ''))
+      .map(({ port }) => port);
+  } else return null;
+  const candidates = ports.filter((p, i, all) => all.indexOf(p) === i);
   for (const port of candidates) {
     if (await looksLikeDsh(port)) return `http://127.0.0.1:${port}`;
   }

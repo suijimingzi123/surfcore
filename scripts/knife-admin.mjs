@@ -15,13 +15,14 @@
  */
 
 import fs from 'node:fs';
+import { characterMemoryFiles } from '../src/platform/character-store.js';
 import os from 'node:os';
 import path from 'node:path';
 import { snapshotCard, rollbackCard, budgetReport, normalizeSwitches, selfCheck, scaleForTier, planSlim } from '../memory-core/knife-v2.js';
 
 const REPO = path.resolve(path.dirname(new URL(import.meta.url).pathname.replace(/^\/([A-Za-z]:)/, '$1')), '..');
 const CARD = process.env.NIGHT_KNIFE_CARD
-  || path.join(os.homedir(), '.dsh', 'surfcore', 'characters', 'char-mvtlbkwp', 'memory', 'memory-card.json');
+  || characterMemoryFiles().card;
 const BACKUP_DIR = path.join(REPO, 'state', 'knife-backups');
 const cfgPath = path.join(REPO, 'config.json');
 

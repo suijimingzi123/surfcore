@@ -23,7 +23,7 @@ const ok = (cond, label, extra = '') => {
     ok(good.ok === true || good.reason === '目录不可访问', '带盘符路径不被"缺盘符"误杀', JSON.stringify(good));
     const bad = checkAppDir('/dswork/pet', { allowNonEmpty: true });
     ok(bad.ok === false && bad.code === 'pet.path-no-drive', 'POSIX 风格路径 → code=pet.path-no-drive', JSON.stringify(bad));
-    ok(typeof bad.hint === 'string' && bad.hint.includes('D:'), '给了 D:\\... 的改法', String(bad.hint));
+      ok(typeof bad.hint === 'string' && /[A-Za-z]:[\\/]/.test(bad.hint) && /完整路径/.test(bad.hint), '给了带盘符的改法', String(bad.hint));
   } else {
     console.log('ℹ  非 Windows，跳过盘符校验');
   }

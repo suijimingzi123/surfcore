@@ -44,8 +44,9 @@ try {
 }
 
 try {
-  Start-Process -FilePath $exe
-  Log 'DSH 已重新启动'
+  # 2026-12-19 主人要求：重启的 DSH 不能是子程序（用 Win32_Process.Create 完全脱离本脚本系）；关掉本窗口也不会带走它
+  $null = Invoke-CimMethod -ClassName Win32_Process -MethodName Create -Arguments @{ CommandLine = "`"$exe`"" }
+  Log 'DSH 已重新启动（已脱离本脚本进程）'
 } catch {
   Log ('重开失败：' + $_.Exception.Message)
 }

@@ -144,3 +144,6 @@ try {
   }
   try { fs.rmSync(tmp, { recursive: true, force: true }); } catch {}
 }
+
+// 插件注册的后台定时器会让事件循环保持存活；测试完成后显式退出
+process.exit(0);

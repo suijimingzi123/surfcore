@@ -46,7 +46,11 @@ export {
   promoteIfReady, retireIfStale, upsertSkillSeeds,
 };
 import { sliceHead } from './safe-text.js';
-import { inferRegion } from './region.js';
+import { inferRegion, REGIONS } from './region.js';
+import { extractProspective } from './prospective.js';
+import { extractLesson } from './lessons.js';
+import { detectMilestone, extractMilestone } from './autobio.js';
+import { extractAffect } from './affect.js';
 
 export const MEMORY_CARD_VERSION = 1;
 export const DAY_MS = 24 * 60 * 60 * 1000;
@@ -512,9 +516,30 @@ function normalizeRecord(item) {
     //    导致 region 统计归零、注入拿不到分区。补上并保持向后兼容。
     // 2026-12-14（二次修复）：卡里没有 region 时**当场补算**，而不是留 undefined。
     // 教训：只保留已有字段不够——只要哪条写入路径先把它洗掉，就永远回不来。
-    region: ['wm', 'em', 'sm', 'pm', 'so'].includes(raw.region) ? raw.region : inferRegion(raw),
+    region: REGIONS[raw.region] ? raw.region : inferRegion(raw),
     scene: String(raw.scene ?? '') || undefined,
     domain: String(raw.domain ?? '') || undefined,
+    // 2026-12-17 前瞻记忆框架字段（先存着，暂不参与注入）
+    dueAt: String(raw.dueAt ?? '') || undefined,
+    remindAt: String(raw.remindAt ?? '') || undefined,
+    status: ['pending', 'done', 'expired', 'snoozed'].includes(raw.status) ? raw.status : undefined,
+    triggerType: ['time', 'event', 'none'].includes(raw.triggerType) ? raw.triggerType : undefined,
+    triggerKey: String(raw.triggerKey ?? '') || undefined,
+    action: String(raw.action ?? '') || undefined,
+    confidence: Number.isFinite(Number(raw.confidence)) ? Math.max(0, Math.min(1, Number(raw.confidence))) : undefined,
+    sourceId: String(raw.sourceId ?? '') || undefined,
+    lastTriggeredAt: String(raw.lastTriggeredAt ?? '') || undefined,
+    statusAt: String(raw.statusAt ?? '') || undefined,
+    verifiedAt: String(raw.verifiedAt ?? '') || undefined,
+    refuted: raw.refuted === true || undefined,
+    mood: String(raw.mood ?? '') || undefined,
+    intensity: Number.isFinite(Number(raw.intensity)) ? Math.max(0, Math.min(1, Number(raw.intensity))) : undefined,
+    milestone: String(raw.milestone ?? '') || undefined,
+
+    // 2026-12-19 教训记忆字段
+    cause: String(raw.cause ?? '') || undefined,
+    fix: String(raw.fix ?? '') || undefined,
+    lessonScene: ['game', 'chat', 'tool'].includes(raw.lessonScene) ? raw.lessonScene : undefined,
     dormant: raw.dormant === true,
     dormantAt: String(raw.dormantAt ?? '') || undefined,
   };
@@ -1351,12 +1376,17 @@ function makeRecord(input, config, now) {
     id,
     source: String(input.source ?? 'system'),
     sourceId: String(input.sourceId ?? ''),
+    verifiedAt: String(input.verifiedAt ?? '') || undefined,
+    refuted: input.refuted === true || undefined,
+    mood: String(input.mood ?? '') || undefined,
+    intensity: Number.isFinite(Number(input.intensity)) ? Math.max(0, Math.min(1, Number(input.intensity))) : undefined,
+    milestone: String(input.milestone ?? '') || undefined,
     platform: scored.platform,
     scope: scored.scope,
     kind: inferKind(scored, input, `${cleanTitle} ${cleanText}`),
     scene: inferScene(input),
     domain: inferDomain(input),
-    region: inferRegion({ kind: inferKind(scored, input, `${cleanTitle} ${cleanText}`), layer: input.layer, manual: input.manual === true, pinned: scored.pinned, text: cleanText, createdAt: iso(createdAt) }),
+    region: inferRegion({ region: input.region, kind: inferKind(scored, input, `${cleanTitle} ${cleanText}`), layer: input.layer, manual: input.manual === true, pinned: scored.pinned, text: cleanText, createdAt: iso(createdAt) }),
     title: short(cleanTitle || cleanText, 80),
     text: cleanText,
     detail: redactForMemory(input.detail ?? '', { scope: input.scope ?? 'qq', maxChars: 500 }),
@@ -1379,6 +1409,17 @@ function makeRecord(input, config, now) {
     sensitive: input.sensitive === true || SENSITIVE_TOPIC_RE.test(`${cleanTitle} ${cleanText}`),
     // 全量卡归档标记：有值 = 已追加进 memory-card-full.jsonl，维护器不再重复归档。
     fullArchivedAt: String(input.fullArchivedAt ?? ''),
+    // 2026-12-18 前瞻字段（makeRecord 也要带上，否则新建记录会丢）
+    dueAt: String(input.dueAt ?? '') || undefined,
+    remindAt: String(input.remindAt ?? '') || undefined,
+    status: ['pending', 'done', 'expired', 'snoozed'].includes(input.status) ? input.status : undefined,
+    triggerType: ['time', 'event', 'none'].includes(input.triggerType) ? input.triggerType : undefined,
+    triggerKey: String(input.triggerKey ?? '') || undefined,
+    action: String(input.action ?? '') || undefined,
+    confidence: Number.isFinite(Number(input.confidence)) ? Math.max(0, Math.min(1, Number(input.confidence))) : undefined,
+    cause: String(input.cause ?? '') || undefined,
+    fix: String(input.fix ?? '') || undefined,
+    lessonScene: ['game', 'chat', 'tool'].includes(input.lessonScene) ? input.lessonScene : undefined,
     botReply: String(input.botReply ?? '').slice(0, 600),
     isSelf: input.isSelf === true,
     conversationKey: String(input.conversationKey ?? ''),
@@ -1477,6 +1518,50 @@ export function ingestInboxLines(card, lines, config = {}, now = Date.now()) {
     const isPrivate = item.private === true || item.kind === 'private';
     const direct = item.direct === true || item.quoteSelf === true || isOwner;
     const conversationKey = String(item.conversationKey ?? '');
+    // 2026-12-18：主人消息里出现「明天下午三点提醒我…」→ 自动建前瞻承诺（零 token 规则）
+    if (isOwner) {
+      const ex = extractProspective(text, at);
+      if (ex) {
+        const r = addMemoryRecord(card, {
+          ...ex,
+          source: 'prospective-auto',
+          sourceId: String(item.messageId ?? ''),
+          platform: String(item.platform ?? 'qq'),
+          isOwner: true,
+          title: '前瞻 · ' + short(text, 22),
+          importance: 70,
+          tags: [...(ex.tags || []), 'owner', 'prospective-auto'],
+          createdAt: iso(at),
+          lastSeenAt: iso(at),
+        }, cfg, now);
+        if (r.added) added += 1;
+      }
+    }
+    // 2026-12-19：失败+改进类消息 → 自动建教训记录
+    if (item.isSelf !== true) {
+      const le = extractLesson(text, at);
+      if (le) {
+        const lr = addMemoryRecord(card, { ...le, source: 'lesson-auto', sourceId: String(item.messageId ?? ''), platform: String(item.platform ?? 'qq'), title: '教训 · ' + short(text, 22), importance: 65 }, cfg, now);
+        if (lr.added) added += 1;
+      }
+    }
+
+    // 2026-12-19：里程碑/第一次 → 自传体记录
+    if (item.isSelf !== true && detectMilestone(text)) {
+      const mb = extractMilestone(text, at);
+      if (mb) {
+        const mr = addMemoryRecord(card, { ...mb, source: 'autobio-auto', sourceId: String(item.messageId ?? ''), platform: String(item.platform ?? 'qq'), title: '自传体 · ' + short(text, 22) }, cfg, now);
+        if (mr.added) added += 1;
+      }
+    }
+    // 2026-12-19：主人消息 → 心境记录（6h 内的最近一条会注入「此刻心情」）
+    if (isOwner) {
+      const af = extractAffect(text, at);
+      if (af) {
+        const ar = addMemoryRecord(card, { ...af, source: 'affect-auto', sourceId: String(item.messageId ?? ''), platform: String(item.platform ?? 'qq'), title: '心境 · ' + short(text, 22), importance: 40 }, cfg, now);
+        if (ar.added) added += 1;
+      }
+    }
 
     // ── 桌宠对话（2026-10-25）─────────────────────────────────────────────
     // 和 QQ / B站 共用同一张卡、同一条遗忘曲线；来源/平台/scope 独立：

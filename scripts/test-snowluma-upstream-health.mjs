@@ -172,7 +172,7 @@ test('控制台有对应的告警条与卡片', () => {
 test('端点自愈可关，且默认保持「跟随」（向后兼容）', () => {
   assert.match(
     bridgeCode,
-    /cfg\.snowluma\?\.followDiscoveredEndpoint !== false/,
+    /const followEndpoint = resolveOneBotConfig\(cfg\)\.followDiscoveredEndpoint;/,
     '必须支持 snowluma.followDiscoveredEndpoint 关闭端点跟随',
   );
   assert.equal(

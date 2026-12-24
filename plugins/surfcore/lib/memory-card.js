@@ -389,7 +389,14 @@ export function runMemoryCardMaintenance({ forceDecay = false, config = memoryCa
           sceneReason = d.reason;
         }
         const context = scene === 'chat' ? '群里 私聊 聊天 主人' : '明日方舟 部署 干员 关卡 敌人 绿格';
-        const r = renderLayeredPrompt(result.card ?? loadMemoryCard(pathsNow()), { scene, context, now, skills: seeds });
+        let allAttention = [];
+        try {
+          const { loadAttentionStore } = await import('../../../memory-core/attention-store.js');
+          const ast = loadAttentionStore(repoRoot);
+          allAttention = (ast.items || []).filter((x) => x.state === 'unread');
+        } catch {}
+        const attentionItems = allAttention.slice(-3).reverse();
+        const r = renderLayeredPrompt(result.card ?? loadMemoryCard(pathsNow()), { scene, context, now, skills: seeds, attentionItems });
         if (r.text.trim()) {
           const header = '（记忆按"索引 + 命中 + 近期"给，不是全部背一遍；需要更多可用 qq_memory_search 查原文）\n\n';
           writeTextAtomic(pathsNow().promptQq, `${header}${r.text}`);
@@ -403,9 +410,14 @@ export function runMemoryCardMaintenance({ forceDecay = false, config = memoryCa
             try { groups = JSON.parse(fs.readFileSync(groupsFile, 'utf8')) ?? groups; } catch {}
             const keys = Object.keys(groups.blocks ?? {});
             if (keys.length) {
-              const layeredBlock = `${header}${r.text}`;
               const blocks = {};
-              for (const k of keys) blocks[k] = layeredBlock;
+              const cardForPrompt = result.card ?? loadMemoryCard(pathsNow());
+              for (const k of keys) {
+                // 2026-12-20：接收箱预览按会话分开（私聊只看私聊、群只看群，不串台）
+                const keyItems = allAttention.filter((x) => String(x.channel) === k).slice(-3).reverse();
+                const rr = renderLayeredPrompt(cardForPrompt, { scene, context, now, skills: seeds, attentionItems: keyItems });
+                blocks[k] = `${header}${rr.text}`;
+              }
               groups.blocks = blocks;
               groups.updatedAt = new Date(now).toISOString();
               writeTextAtomic(groupsFile, `${JSON.stringify(groups, null, 1)}\n`);
@@ -434,6 +446,21 @@ export function runMemoryCardMaintenance({ forceDecay = false, config = memoryCa
             } catch (error) {
               console.warn('[memory] 记录使用失败：' + (error?.message ?? error));
             }
+          }
+        }
+        // 2026-12-18：前瞻触发写回 lastTriggeredAt（6h 冷却由 prospective.js 读它）
+        const proIds = Array.isArray(r.stats?.prospectiveIds) ? r.stats.prospectiveIds : [];
+        if (proIds.length) {
+          try {
+            const { markProspectiveTriggered } = await import('../../../memory-core/prospective.js');
+            const cardNow = result.card ?? loadMemoryCard(pathsNow());
+            const n = markProspectiveTriggered(cardNow, proIds, now);
+            if (n) {
+              writeJsonAtomic(pathsNow().json, cardNow);
+              console.info(`[memory] 前瞻触发 ${n} 条（6h 内不重复）`);
+            }
+          } catch (error) {
+            console.warn('[memory] 前瞻触发写回失败：' + (error?.message ?? error));
           }
         }
       } catch (error) {
@@ -634,6 +661,15 @@ export function startMemoryCardTimer({ log = () => {}, callBridge } = {}) {
         log(`记忆卡已整理：新增 B站 ${result.addedBili ?? 0} 条 / QQ ${result.addedQq ?? 0} 条${result.addedPet ? ` / 桌宠 ${result.addedPet} 条` : ''}，当前 ${result.status.percent}%（${result.status.chars}/${result.status.maxChars > 0 ? result.status.maxChars : result.status.warnChars} 字${result.status.maxChars > 0 ? '' : '，软上限'}）`);
       }
       await notifyOwnerIfNeeded({ callBridge, log });
+      // 2026-12-19：注意力接收箱按保留策略修剪（3 天折叠 / 7 天清理 / important 30 天）
+      try {
+        const { loadAttentionStore, saveAttentionStore } = await import('../../../memory-core/attention-store.js');
+        const { prune } = await import('../../../memory-core/attention.js');
+        const repoRoot = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../../..');
+        const ast = loadAttentionStore(repoRoot);
+        const pr = prune(ast, Date.now());
+        if (pr.folded || pr.removed) { saveAttentionStore(repoRoot, ast); log('注意力接收箱整理：折叠 ' + pr.folded + ' / 清理 ' + pr.removed); }
+      } catch {}
     } catch (error) {
       log('记忆卡整理失败：', error?.message ?? error);
     }

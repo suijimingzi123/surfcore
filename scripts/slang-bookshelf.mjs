@@ -13,12 +13,13 @@
  * 用法：node scripts/slang-bookshelf.mjs [--out "<记忆根>\黑话"] [--dry]
  */
 import fs from 'node:fs';
+import os from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const STORE = path.join(ROOT, 'state', 'slang.json');
-const DEFAULT_OUT = 'D:\\大肥鱼记忆\\黑话';
+const DEFAULT_OUT = process.env.SLANG_BOOKSHELF_OUT || path.join(fs.existsSync('D:\\大肥鱼记忆') ? 'D:\\大肥鱼记忆' : path.join(os.homedir(), '大肥鱼记忆'), '黑话');
 
 export function safeName(word) {
   return String(word ?? '')

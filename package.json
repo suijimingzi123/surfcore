@@ -1,6 +1,6 @@
 {
   "name": "surfcore",
-  "version": "1.0.2",
+  "version": "1.1.0",
   "private": true,
   "license": "MIT",
   "description": "SurfCore — QQ ↔ DeepSeek Harness bridge + QQ/B站 merged plugin: one repo, one settings window, QQ + Bilibili + QQ presets.",
@@ -84,6 +84,8 @@
     "@snowluma/mcp": "^1.14.20",
     "@snowluma/sdk": "^1.14.20",
     "js-yaml": "^4.3.2",
+    "surfcore-memory": "file:memory-core",
+    "ws": "^8.23.4",
     "zod": "^4.4.3"
   }
 }

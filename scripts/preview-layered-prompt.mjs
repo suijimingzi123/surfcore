@@ -8,6 +8,7 @@
  * **不改任何线上文件**，注入块仍是老的。
  */
 import fs from 'node:fs';
+import { characterMemoryFiles } from '../src/platform/character-store.js';
 import path from 'node:path';
 
 const REPO = path.resolve(path.dirname(new URL(import.meta.url).pathname.replace(/^\/([A-Za-z]:)/, '$1')), '..');
@@ -17,7 +18,7 @@ const { resolveMemoryCardPaths, loadMemoryCard, renderMemoryCard } = await MOD('
 const { renderLayeredPrompt } = await MOD('memory-prompt-layered.js');
 
 const MEMORY_DIR = process.env.MEMORY_DIR
-  || path.join(process.env.USERPROFILE || '', '.dsh', 'surfcore', 'characters', 'char-mvtlbkwp', 'memory');
+  || characterMemoryFiles().dir;
 
 if (!fs.existsSync(MEMORY_DIR)) {
   console.error(`找不到记忆目录：${MEMORY_DIR}`);

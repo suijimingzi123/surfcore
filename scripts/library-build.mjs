@@ -13,12 +13,13 @@
  * 用法：node scripts/library-build.mjs [--lane game] [--limit 3000]
  */
 import fs from 'node:fs';
+import { characterMemoryFiles } from '../src/platform/character-store.js';
 import os from 'node:os';
 import path from 'node:path';
 import * as lib from '../src/library.js';
 
 const REPO = path.resolve(path.dirname(new URL(import.meta.url).pathname.replace(/^\/([A-Za-z]:)/, '$1')), '..');
-const MEM = path.join(os.homedir(), '.dsh', 'surfcore', 'characters', 'char-mvtlbkwp', 'memory', 'memory-card.json');
+const MEM = characterMemoryFiles().card;
 const GAME_NOTES = path.join(REPO, 'state', 'game-notes.jsonl');
 const SOCIAL = path.join(REPO, 'state', 'social-v2.json');
 const LIMIT = Number(process.argv.includes('--limit') ? process.argv[process.argv.indexOf('--limit') + 1] : 3000) || 3000;

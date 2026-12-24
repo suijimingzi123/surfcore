@@ -9,6 +9,11 @@ import vm from 'node:vm';
 import { execFileSync } from 'node:child_process';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 import * as markdown from '../src/md-to-plain.js';
+import * as onebotPort from '../src/platform/onebot-client.js';
+import * as reversePort from '../src/platform/onebot11-reverse-ws.js';
+import * as onebot12Port from '../src/platform/onebot12-client.js';
+import * as adapterPort from '../src/platform/adapter-registry.js';
+import * as onebot12WsPort from '../src/platform/onebot12-ws.js';
 import * as sensitive from '../src/sensitive.js';
 import * as wait from '../src/v2-wait.js';
 import * as safeFetch from '../src/safe-fetch.js';
@@ -240,6 +245,7 @@ export async function bridgeHarness({ config = {}, savedState, files = {}, globa
   };
   bot.onPrivateMessage(async (event) => {`);
   const timers = new Set();
+  const reverseServers = [];
   const context = vm.createContext({
     fs, os, path, http, crypto, fileURLToPath, URL, Buffer, AbortSignal, console: { log() {}, error() {} },
     fetch: fakeFetch,
@@ -253,7 +259,8 @@ export async function bridgeHarness({ config = {}, savedState, files = {}, globa
     setTimeout: (fn, ms) => { const timer = setTimeout(fn, ms); timers.add(timer); return timer; },
     clearTimeout, setInterval: () => ({ unref() {} }), clearInterval: () => {},
     NodeApiClient: class { constructor() { return api; } },
-    SnowLumaWebSocketClient: FakeBot, text: (s) => s,
+    SnowLumaWebSocketClient: FakeBot, text: (s) => s, ...onebotPort, ...reversePort, ...onebot12Port, ...onebot12WsPort, ...adapterPort,
+    createOneBot11ReverseServer: (opts) => { const s = reversePort.createOneBot11ReverseServer(opts); reverseServers.push(s); return s; },
     discoverDshLaunchToken: () => '', unwrap, createTurnCollector, createBiliMemory, fetchVideoInfo,
     // DSH 端口兜底：isLoopbackBaseUrl 是真身（纯函数），两条探测是桩——
     // 测试不该在宿主机上真跑 netstat / 真去连 3080。
@@ -336,8 +343,9 @@ export async function bridgeHarness({ config = {}, savedState, files = {}, globa
   bridge.setSnowlumaHealth({ connected: true, lastSendOkAt: Date.now(), lastSendFailAt: 0 });
   bridge.setPresets(['standard', 'qq-chat', 'qq-chat-v2']);
   bridge.setReady(true);
-  return { ...bridge, calls, temp, async close() {
+  return { ...bridge, calls, temp, reverseServers, async close() {
     for (const timer of timers) clearTimeout(timer);
+    for (const srv of reverseServers) { try { await srv.close(); } catch {} }
     fs.rmSync(temp, { recursive: true, force: true });
   } };
 }

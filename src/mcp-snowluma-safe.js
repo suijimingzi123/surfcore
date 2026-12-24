@@ -16,6 +16,7 @@ import { fileURLToPath } from 'node:url';
 import { McpServer } from '@modelcontextprotocol/sdk/server/mcp.js';
 import { StdioServerTransport } from '@modelcontextprotocol/sdk/server/stdio.js';
 import { z } from 'zod';
+import { createAdapterClient, adapterIdForConfig, callLegacyActionOnOneBot12 } from './platform/adapter-registry.js';
 // 出站文本的敏感信息拦截**统一由桥接负责**（bridge.js 的 auditAndSend / 各发送端点的
 // SENSITIVE_RE 校验）：所有 QQ 发送都经由桥接 HTTP API，因此 MCP 侧不再重复实现一遍。
 // 这里 import 只用于「出站审计口径一致」的说明，不在 MCP 内做拦截——
@@ -81,13 +82,6 @@ function getAccess() {
   };
 }
 
-function getOneBotConfig() {
-  const c = getConfig();
-  return {
-    httpUrl: (c.snowluma?.httpUrl ?? 'http://127.0.0.1:3000').replace(/\/+$/, ''),
-    token: c.snowluma?.accessToken ?? ''
-  };
-}
 
 // 与 bridge.allowed 保持一致：allow 列表为空时按 allowAllWhenEmpty 放行
 function isAllowed(allowList, denyList, id, allowAllWhenEmpty) {
@@ -116,22 +110,11 @@ function unquoteJsonString(value) {
 // 这里直接删除，避免以后有人以为 MCP 侧还有一道 CQ 转义而放松桥接那一层。
 
 async function onebot(action, params = {}) {
-  const { httpUrl, token } = getOneBotConfig();
-  const res = await fetch(`${httpUrl}/${action}`, {
-    method: 'POST',
-    headers: { 'content-type': 'application/json', ...(token ? { authorization: `Bearer ${token}` } : {}) },
-    body: JSON.stringify(params),
-    signal: AbortSignal.timeout(15000)
-  });
-  if (!res.ok) {
-    const hint = res.status === 426 ? '；HTTP 426 通常表示 httpUrl 指向了 WebSocket 端口，请检查 config.json 的 snowluma.httpUrl 是否为 OneBot HTTP API 地址' : '';
-    throw new Error(`HTTP ${res.status}${hint}`);
-  }
-  const body = await res.json();
-  if (body.status !== 'ok' || body.retcode !== 0) {
-    throw new Error(`OneBot ${action} 失败: retcode=${body.retcode} ${body.wording ?? ''}`);
-  }
-  return body.data;
+  // 2026-12-21：走协议适配器注册表（OneBot11 是第一个 adapter）
+  const cfg = getConfig();
+  const client = createAdapterClient(cfg, { fetchImpl: fetch });
+  if (adapterIdForConfig(cfg) === 'onebot12') return callLegacyActionOnOneBot12(client, action, params);
+  return client.call(action, params);
 }
 
 // 桥接控制台/内部 Agent API 访问：二代仿真模式的状态工具都通过这里读写桥接内存态。
@@ -361,6 +344,11 @@ const TOOL_CONFIG_FLAGS = {
   qq_memory_query: 'memory',
   qq_memory_search: 'memory',
   qq_relationship: 'memory',
+  qq_prospective: 'memory',
+  qq_lessons: 'memory',
+  qq_autobio: 'memory',
+  qq_metamemory: 'memory',
+  qq_attention: 'memory',
   // 肥鱼 ↔ 工作区通道：只用 memory 开关之外的两个独立开关，便于单独关闭。
   workspace_ask: 'workspaceAsk',
   workspace_inbox: 'workspaceInbox',
@@ -464,6 +452,155 @@ server.tool(
       return { content: [{ type: 'text', text: `已更新：${rel.name || rel.personId} tags=${JSON.stringify(rel.tags || [])} note=${JSON.stringify(rel.note || '')}` }] };
     } catch (error) {
       return { content: [{ type: 'text', text: `关系操作失败：${error?.message ?? error}` }], isError: true };
+    }
+  }
+);
+
+// 2026-12-19：注意力接收箱（手机式）：list / open / ignore / downgrade / silent / block / important
+server.tool(
+  'qq_attention',
+  '注意力接收箱：list 看最近消息；open/ignore/downgrade/silent/block/important 用 match（id 或关键词）。默认新消息都是重要，可查看后降级/静默/屏蔽。',
+  {
+    action: z.enum(['list', 'digest', 'open', 'ignore', 'downgrade', 'silent', 'block', 'important']).optional().default('list'),
+    match: z.string().optional().describe('id 或文本关键词'),
+    limit: z.number().optional().default(12),
+  },
+  async ({ action, match, limit }) => {
+    try {
+      const repo = new URL('../', import.meta.url).pathname.replace(/^\/([A-Za-z]:)/, '$1');
+      const { loadAttentionStore, saveAttentionStore } = await import(new URL('../memory-core/attention-store.js', import.meta.url).href);
+      const { applyAction, pickInteresting } = await import(new URL('../memory-core/attention.js', import.meta.url).href);
+      const state = loadAttentionStore(repo);
+      if (action === 'list') {
+        const items = (state.items || []).filter((x) => x.state === 'unread' || x.state === 'seen');
+        const lines = items.slice(-limit).reverse().map((x) => '- [' + x.id.slice(0, 10) + '] ' + (x.tier === 0 ? '静默' : 't' + x.tier) + ' ' + String(x.channel || x.source).slice(0, 16) + ' ' + String(x.senderName || x.senderId || '') + ': ' + String(x.text || '').slice(0, 40));
+        return { content: [{ type: 'text', text: '接收箱 ' + items.length + ' 条待看:\n' + (lines.join('\n') || '（空）') }] };
+      }
+      if (action === 'digest') {
+        const picks = pickInteresting(state, { limit: Number(limit) || 5 });
+        const lines = picks.map((x) => '- [' + x.id.slice(0, 10) + '] ' + String(x.channel || x.source).slice(0, 16) + ' ' + String(x.senderName || x.senderId || '') + ': ' + String(x.text || '').slice(0, 44));
+        return { content: [{ type: 'text', text: '捡漏（可能值得看的 ' + picks.length + ' 条，规则版）:\n' + (lines.join('\n') || '（空）') }] };
+      }
+      if (!match) return { content: [{ type: 'text', text: '要操作哪条？给 match（id 或关键词）' }] };
+      const item = (state.items || []).slice().reverse().find((x) => String(x.id) === match || String(x.text || '').includes(match));
+      if (!item) return { content: [{ type: 'text', text: '没找到匹配的消息：' + match }] };
+      const r = applyAction(state, item.id, action, { now: Date.now() });
+      if (r.ok) saveAttentionStore(repo, state);
+      return { content: [{ type: 'text', text: r.ok ? ('已把消息设为 ' + action) : ('操作失败：' + r.reason) }] };
+    } catch (error) {
+      return { content: [{ type: 'text', text: '注意力操作失败：' + (error?.message ?? error) }], isError: true };
+    }
+  }
+);
+
+// 2026-12-19：教训列表
+server.tool(
+  'qq_lessons',
+  '查看教训记忆（踩过的坑）：list 列出；remove 按 id/关键词删除一条。',
+  { action: z.enum(['list', 'remove']).optional().default('list'), match: z.string().optional() },
+  async ({ action, match }) => {
+    try {
+      const fs = await import('node:fs'); const pathMod = await import('node:path');
+      const base = process.env.USERPROFILE || process.env.HOME || '.';
+      let cardPath = process.env.SURFCORE_CARD;
+      if (!cardPath) { const dir = pathMod.join(base, '.dsh', 'surfcore', 'characters'); let ch = ''; try { ch = fs.readdirSync(dir).filter((d) => d.startsWith('char-'))[0] || ''; } catch {} if (ch) cardPath = pathMod.join(dir, ch, 'memory', 'memory-card.json'); }
+      if (!cardPath) return { content: [{ type: 'text', text: '找不到记忆卡' }] };
+      const raw = JSON.parse(fs.readFileSync(cardPath, 'utf8')); const recs = raw.records || [];
+      if (action === 'remove') {
+        if (!match) return { content: [{ type: 'text', text: '要删哪条？给 match（id 或关键词）' }] };
+        const before = recs.length;
+        raw.records = recs.filter((r) => !((String(r.id) === match || String(r.text || '').includes(match)) && (r.region === 'lessons' || (Array.isArray(r.tags) && r.tags.includes('教训')))));
+        const n = before - raw.records.length;
+        if (n) fs.writeFileSync(cardPath, JSON.stringify(raw, null, 2), 'utf8');
+        return { content: [{ type: 'text', text: n ? '已删除 ' + n + ' 条教训' : '没找到匹配的教训' }] };
+      }
+      const list = recs.filter((r) => r.region === 'lessons' || (Array.isArray(r.tags) && r.tags.includes('教训')));
+      const lines = list.slice(0, 15).map((r) => '- ' + String(r.text || '').slice(0, 50) + (r.fix ? '  → 下次：' + String(r.fix).slice(0, 30) : ''));
+      return { content: [{ type: 'text', text: '教训 ' + list.length + ' 条:\n' + (lines.join('\n') || '（空）') }] };
+    } catch (error) { return { content: [{ type: 'text', text: '教训操作失败：' + (error?.message ?? error) }], isError: true }; }
+  }
+);
+
+server.tool(
+  'qq_autobio',
+  '查看自传体里程碑（第一次/初识这类）：list 列出。',
+  { action: z.enum(['list']).optional().default('list') },
+  async () => {
+    try {
+      const fs = await import('node:fs'); const pathMod = await import('node:path');
+      const base = process.env.USERPROFILE || process.env.HOME || '.';
+      let cardPath = process.env.SURFCORE_CARD;
+      if (!cardPath) { const dir = pathMod.join(base, '.dsh', 'surfcore', 'characters'); let ch = ''; try { ch = fs.readdirSync(dir).filter((d) => d.startsWith('char-'))[0] || ''; } catch {} if (ch) cardPath = pathMod.join(dir, ch, 'memory', 'memory-card.json'); }
+      if (!cardPath) return { content: [{ type: 'text', text: '找不到记忆卡' }] };
+      const raw = JSON.parse(fs.readFileSync(cardPath, 'utf8'));
+      const list = (raw.records || []).filter((r) => r.region === 'autobio' || (Array.isArray(r.tags) && r.tags.includes('里程碑')));
+      const lines = list.slice(0, 15).map((r) => '- ' + String(r.milestone || r.text || '').slice(0, 60));
+      return { content: [{ type: 'text', text: '里程碑 ' + list.length + ' 条:\n' + (lines.join('\n') || '（空）') }] };
+    } catch (error) { return { content: [{ type: 'text', text: '自传体查询失败：' + (error?.message ?? error) }], isError: true }; }
+  }
+);
+
+server.tool(
+  'qq_metamemory',
+  '元记忆：stats 看置信度统计；verify 确认某条；refute 否证某条（否证的不再进注入）。',
+  { action: z.enum(['stats', 'verify', 'refute']).optional().default('stats'), match: z.string().optional() },
+  async ({ action, match }) => {
+    try {
+      const fs = await import('node:fs'); const pathMod = await import('node:path');
+      const base = process.env.USERPROFILE || process.env.HOME || '.';
+      let cardPath = process.env.SURFCORE_CARD;
+      if (!cardPath) { const dir = pathMod.join(base, '.dsh', 'surfcore', 'characters'); let ch = ''; try { ch = fs.readdirSync(dir).filter((d) => d.startsWith('char-'))[0] || ''; } catch {} if (ch) cardPath = pathMod.join(dir, ch, 'memory', 'memory-card.json'); }
+      if (!cardPath) return { content: [{ type: 'text', text: '找不到记忆卡' }] };
+      const raw = JSON.parse(fs.readFileSync(cardPath, 'utf8'));
+      const mod = await import(new URL('../memory-core/metamemory.js', import.meta.url).href);
+      if (action === 'stats') return { content: [{ type: 'text', text: JSON.stringify(mod.epistemicStats(raw.records || [])) }] };
+      if (!match) return { content: [{ type: 'text', text: '要给 match（id 或关键词）' }] };
+      const n = action === 'verify' ? mod.markVerified(raw.records || [], match, { now: Date.now() }) : mod.markRefuted(raw.records || [], match, Date.now());
+      if (!n) return { content: [{ type: 'text', text: '没找到匹配的记忆：' + match }] };
+      fs.writeFileSync(cardPath, JSON.stringify(raw, null, 2), 'utf8');
+      return { content: [{ type: 'text', text: '已' + (action === 'verify' ? '确认' : '否证') + ' ' + n + ' 条' }] };
+    } catch (error) { return { content: [{ type: 'text', text: '元记忆操作失败：' + (error?.message ?? error) }], isError: true }; }
+  }
+);
+
+// 2026-12-18：前瞻记忆（提醒/承诺）：查看 / 完成 / 推迟 / 恢复。
+server.tool(
+  'qq_prospective',
+  '前瞻记忆（提醒/承诺）：list 查看；done 完成；snooze 推迟；reopen 恢复 pending。用 match 传 id 或关键词。',
+  {
+    action: z.enum(['list', 'done', 'snooze', 'reopen']).optional().default('list'),
+    match: z.string().optional().describe('id 或文本关键词'),
+  },
+  async ({ action, match }) => {
+    try {
+      const fs = await import('node:fs');
+      const pathMod = await import('node:path');
+      const base = process.env.USERPROFILE || process.env.HOME || '.';
+      let cardPath = process.env.SURFCORE_CARD;
+      if (!cardPath) {
+        const dir = pathMod.join(base, '.dsh', 'surfcore', 'characters');
+        let charDir = '';
+        try { charDir = fs.readdirSync(dir).filter((d) => d.startsWith('char-'))[0] || ''; } catch {}
+        if (charDir) cardPath = pathMod.join(dir, charDir, 'memory', 'memory-card.json');
+      }
+      if (!cardPath) return { content: [{ type: 'text', text: '找不到记忆卡（可用环境变量 SURFCORE_CARD 指定）' }] };
+      const raw = JSON.parse(fs.readFileSync(cardPath, 'utf8'));
+      const recs = raw.records || [];
+      if (action === 'list') {
+        // 只列真正的待办：有 status=pending，或打过「前瞻候选」标签；老的裸承诺不算（避免 69 条噪音）
+        const ps = recs.filter((r) => r.kind === 'promise' && r.status === 'pending' || (r.kind === 'promise' && Array.isArray(r.tags) && r.tags.includes('前瞻候选') && (!r.status || r.status === 'pending')));
+        const lines = ps.slice(0, 15).map((r) => '- ' + (r.status || 'pending') + '  ' + String(r.text || '').slice(0, 40));
+        return { content: [{ type: 'text', text: '待办/承诺 ' + ps.length + ' 条:\n' + (lines.join('\n') || '（空）') }] };
+      }
+      if (!match) return { content: [{ type: 'text', text: '要标记哪条？用 match 传 id 或关键词' }] };
+      const { setProspectiveStatus } = await import(new URL('../memory-core/prospective.js', import.meta.url).href);
+      const st = action === 'done' ? 'done' : action === 'snooze' ? 'snoozed' : 'pending';
+      const n = setProspectiveStatus(recs, match, st);
+      if (!n) return { content: [{ type: 'text', text: '没找到匹配的承诺：' + match }] };
+      fs.writeFileSync(cardPath, JSON.stringify(raw, null, 2), 'utf8');
+      return { content: [{ type: 'text', text: '已把 ' + n + ' 条前瞻承诺设为 ' + st }] };
+    } catch (error) {
+      return { content: [{ type: 'text', text: '前瞻操作失败：' + (error?.message ?? error) }], isError: true };
     }
   }
 );

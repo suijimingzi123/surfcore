@@ -24,12 +24,17 @@ import path from 'node:path';
  * 特点：**纯计算，不点游戏、不截图**，零风险。
  */
 
-const DATA = 'D:\\大肥鱼记忆\\书架\\方舟游戏机制\\_数据\\干员攻击范围.json';
+function dataPath() {
+  if (process.env.SURFCORE_GAME_RANGE_DATA) return process.env.SURFCORE_GAME_RANGE_DATA;
+  const roots = [process.env.SURFCORE_MEMORY_DIR, fs.existsSync('D:\\大肥鱼记忆') ? 'D:\\大肥鱼记忆' : null, path.join(process.env.USERPROFILE || process.env.HOME || '', '大肥鱼记忆')].filter(Boolean);
+  for (const root of roots) { const p = path.join(root, '书架', '方舟游戏机制', '_数据', '干员攻击范围.json'); if (fs.existsSync(p)) return p; }
+  return path.join(roots[roots.length - 1] || '', '书架', '方舟游戏机制', '_数据', '干员攻击范围.json');
+}
 let cache = null;
 
 export function loadRanges() {
   if (cache) return cache;
-  const raw = fs.readFileSync(DATA, 'utf8');
+  const raw = fs.readFileSync(dataPath(), 'utf8');
   cache = JSON.parse(raw);
   return cache;
 }
